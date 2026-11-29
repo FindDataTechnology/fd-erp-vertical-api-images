@@ -107,6 +107,36 @@ class AgricultureBook:
                 if e.get("record") == record_type) + 1
         return f"{prefix}-{n:06d}"
 
+    def history(self, record_type: str, ref: str) -> list[dict[str, Any]]:
+        """修订轨迹：逐条给 动作/时刻/操作人/改前/改后/变更字段。
+
+        作废也留痕；没有物理删除路径。
+        """
+        rows = [e for e in self._events()
+                if e.get("record") == record_type and e.get("ref") == ref]
+        if not rows:
+            raise TemplateError("NOT_FOUND", f"记录不存在：{ref}")
+        folded: dict[str, Any] = {}
+        out: list[dict[str, Any]] = []
+        for ev in rows:
+            before = dict(folded)
+            event = str(ev.get("event"))
+            payload = dict(ev.get("payload") or {})
+            changes: dict[str, dict[str, Any]] = {}
+            if event in ("created", "revised"):
+                for k, v in payload.items():
+                    if before.get(k) != v:
+                        changes[k] = {"before": before.get(k), "after": v}
+                folded.update(payload)
+            elif event == "voided":
+                changes = {"voided": {"before": False, "after": True}}
+                folded["_voided"] = True
+            out.append({"event": event, "at": ev.get("at"), "by": ev.get("by"),
+                        "before": before, "after": dict(folded),
+                        "changes": changes,
+                        "reason": payload.get("reason")})
+        return out
+
     # ---- 主数据 ----
 
     def create_master(self, kind: str, payload: dict[str, Any], *,
@@ -130,9 +160,15 @@ class AgricultureBook:
             if not base or not code:
                 raise TemplateError("INVALID_ARGUMENT", "地块须有 base 与 code")
             self._require("master", base)  # 基地必须存在
+            crops = [str(x) for x in data.get("crops") or []]
+            for crop_ref in crops:
+                crop_row = self._require("master", crop_ref)
+                if crop_row["kind"] != "crop":
+                    raise TemplateError("INVALID_ARGUMENT",
+                                        f"地块的作物引用不是作物档案：{crop_ref}")
             data = {"base": base, "code": code,
                     "area": str(data.get("area") or ""),
-                    "crops": [str(x) for x in data.get("crops") or []]}
+                    "crops": crops}
         elif kind == "crop":
             name = str(data.get("name") or "").strip()
             if not name:
@@ -311,9 +347,9 @@ class AgricultureBook:
             raise TemplateError("INVALID_ARGUMENT", "修订须至少给一个字段")
         merged = {**row["payload"], **patch}
         # 重新跑一遍校验（日期、引用、安全间隔期），防止改出违规数据
-        merged = self._validate_operation(row["kind"], merged)
+        self._validate_operation(row["kind"], merged)
         self._append({"record": "operation", "kind": row["kind"], "ref": ref,
-                      "event": "revised", "payload": merged,
+                      "event": "revised", "payload": patch,
                       "at": _now(), "by": str(by)})
         return self._fold("operation", ref)
 

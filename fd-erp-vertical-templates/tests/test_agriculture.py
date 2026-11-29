@@ -127,6 +127,12 @@ def test_revision_revalidates_and_void_hides(book):
                                        "crop": crop, "qty": "10", "person": "张三"})
     book.revise_operation(op["ref"], {"qty": "12"}, by="ops")
     assert book.operations()[0]["payload"]["qty"] == "12"
+    hist = book.history("operation", op["ref"])
+    assert len(hist) == 2
+    assert hist[1]["event"] == "revised"
+    assert hist[1]["changes"]["qty"] == {"before": "10", "after": "12"}
+    assert hist[1]["by"] == "ops"
     book.void_operation(op["ref"], "录错")
     assert book.operations() == []
     assert book.operations(include_voided=True)[0]["voided"] is True
+    assert book.history("operation", op["ref"])[-1]["event"] == "voided"

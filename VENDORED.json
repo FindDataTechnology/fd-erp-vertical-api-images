@@ -1,8 +1,8 @@
 {
   "purpose": "fd-erp-vertical-api 出片快照源",
   "components": {
-    "fd-erp-vertical-api": "9e3c4ed76adf5ae39d4d51af87ecc895ab2a0bf7",
-    "fd-erp-vertical-templates": "b9eea9e90c6c79bc9776c17378103f3987e76346",
+    "fd-erp-vertical-api": "a1acc71d6d2f8863baf9dc3c6c1a13939f835cdc",
+    "fd-erp-vertical-templates": "11d25b8b2202ab6dd07966aff4344e51b03d0cef",
     "fd-shop-directory": "cffbd8f5d0c47843148d629826938c7f0ceba224"
   },
   "root_smoke_copy": "scripts/ci-smoke.sh 复制自 fd-erp-vertical-api/scripts/ci-smoke.sh"
