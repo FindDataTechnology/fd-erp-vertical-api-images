@@ -39,7 +39,9 @@ def test_domestic_track_reports_honest_missing_then_assumed_shape():
     out = run_track("domestic", template_dir=TEMPLATE)
     assert out["track"] == "domestic" and out["platform"] == "merchant_erp"
     # 真实矩阵：一条腿都没接通
-    assert out["honest"]["shape"] == 0
+    # 不写死诚实矩阵形状：能力升格会让可对齐腿数变化。
+    from fd_erp_vertical_templates.capability import load_matrix
+    assert out["honest"]["shape"] == load_matrix(matrix_path_for(TEMPLATE)).recon_shape(out["platform"])
     assert {m["flow"] for m in out["honest"]["capability_missing"]} == {
         "orders", "settlements", "inventory"}
     # 假设接通：三方成立
@@ -71,7 +73,9 @@ def test_shopify_track_with_caller_records():
                        "occurred_at": "2026-11-06", "link": "o1"}],
     }
     out = run_track("shopify", template_dir=TEMPLATE, records=records)
-    assert out["honest"]["shape"] == 0
+    # 不写死诚实矩阵形状：能力升格会让可对齐腿数变化。
+    from fd_erp_vertical_templates.capability import load_matrix
+    assert out["honest"]["shape"] == load_matrix(matrix_path_for(TEMPLATE)).recon_shape("shopify")
     assert out["assumed"]["shape"] == 3
     assert "amount_mismatch" in out["assumed"]["diff_kinds"]
 

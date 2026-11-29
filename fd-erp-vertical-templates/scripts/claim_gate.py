@@ -330,7 +330,8 @@ def check(*, claims_path: str | Path | None = None,
             (warnings if item.get("severity") == "warning" else bucket).append(item)
 
     # ⑤b 覆盖矩阵联动（establish-erp-event-kernel 6.4）：宣称必须有可用模块背书
-    violations.extend(_check_coverage_matrix(claims, coverage_matrix))
+    for item in _check_coverage_matrix(claims, coverage_matrix):
+        (warnings if item.get("severity") == "warning" else violations).append(item)
 
     # ⑤c 非可用态格子不得在生成块外被写成「已具备」（8.2；spec「对外文案只能引用
     # 已落地状态」的机器判据——此前只有生成块漂移能拦手改，块外重写一条拦不住）
@@ -446,6 +447,12 @@ def _check_coverage_matrix(claims: dict[str, Any], matrix_path: Path
     """
     path = Path(matrix_path)
     if not path.is_file():
+        # 矩阵属于兄弟仓 fd-erp：单仓 checkout（CI）里整个兄弟仓不在场 = **无法核验**，
+        # 不是「核验失败」。仓库在场而矩阵缺失才是真缺陷，仍判红。
+        repo_root = path.parents[1] if len(path.parents) >= 2 else path.parent
+        if not repo_root.exists():
+            return [{"code": "COVERAGE_MATRIX_UNVERIFIABLE", "severity": "warning",
+                     "message": f"覆盖矩阵所属仓不在本机，无法核证模块背书：{path}"}]
         return [{"code": "COVERAGE_MATRIX_MISSING", "severity": "error",
                  "message": f"覆盖矩阵不在位，无法核证「宣称有模块背书」：{path}"}]
     try:
