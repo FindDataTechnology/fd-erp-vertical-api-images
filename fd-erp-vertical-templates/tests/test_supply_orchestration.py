@@ -531,6 +531,29 @@ def test_prepaid_order_without_retail_price_is_rejected(retail_board):
     assert "无可售零售价" in ei.value.message
 
 
+def test_cancel_prepaid_order_is_trace_only(retail_board):
+    """未付款预付单可取消：不触核信用（预付无占用），重复取消幂等。"""
+    board, kernel, _m = retail_board
+    out = board.accept_prepaid_order(
+        [{"product_code": "P001", "qty": 1}], DAY, channel=CHANNEL, ship_to=SHIP)
+    res = board.cancel_prepaid_order(out["order_ref"], "买家反悔")
+    assert res["status"] == "cancelled" and res["duplicate"] is False
+    assert kernel.reserve_calls == [] and not kernel.release_calls
+    again = board.cancel_prepaid_order(out["order_ref"], "重复")
+    assert again["duplicate"] is True
+
+
+def test_cancel_prepaid_refuses_paid_or_confirmed(retail_board):
+    board, _k, _m = retail_board
+    out = board.accept_prepaid_order(
+        [{"product_code": "P001", "qty": 1}], DAY, channel=CHANNEL, ship_to=SHIP)
+    board.record_payment_received(out["order_ref"], amount="120",
+                                  proof_ref="bank-x", idempotency_key="k1")
+    with pytest.raises(TemplateError) as ei:
+        board.cancel_prepaid_order(out["order_ref"], "已付款了")
+    assert "已到账" in ei.value.message
+
+
 def test_confirm_prepaid_without_payment_is_blocked(retail_board):
     """0.12：未到账不可确认（确认会放货）。"""
     board, _k, _m = retail_board
@@ -582,3 +605,28 @@ def test_credit_orders_unchanged_by_prepaid_path(retail_board):
                              [{"product_code": "P001", "qty": 1}], DAY)
     assert out["accepted"] is True
     assert len(kernel.reserve_calls) == 1
+
+
+def test_purchase_order_cannot_self_approve(tmp_path):
+    """采购单须独立审批：拟稿人不得自批。"""
+    # 复用既有 full_flow 夹具太绕，这里只验审批席与拟稿席相同即拒。
+    from fd_erp_vertical_templates.orchestration import ProcurementOrchestrator
+    from fd_erp_vertical_templates.masterdata import MasterData
+    md = MasterData("tpl-self", tmp_path / "data")
+    sid = md.confirm_request(md.create_entity(
+        "supplier", {"code": "S1", "name": "供应商"})["request_id"],
+        decided_by="owner")["entity_id"]
+    md.confirm_request(md.create_entity("product", {
+        "code": "P1", "name": "商品", "base_price": "10",
+        "units": [{"unit": "件", "kind": "base", "rate": 1},
+                  {"unit": "箱", "kind": "purchase", "rate": 10}],
+        "supplier_id": sid})["request_id"], decided_by="owner")
+    proc = ProcurementOrchestrator("tpl-self", tmp_path / "data", md)
+    d = proc.submit_demand("manual", [{"product_code": "P1", "qty": "5"}])
+    agg = proc.aggregate_demand([d["ref"]])
+    po = proc.propose_purchase_order(agg["ref"], sid, requested_by="agent")
+    import pytest
+    from fd_erp_vertical_templates.errors import TemplateError
+    with pytest.raises(TemplateError) as ei:
+        proc.confirm_purchase_order(po["request_id"], decided_by="agent")
+    assert "独立审批" in ei.value.message

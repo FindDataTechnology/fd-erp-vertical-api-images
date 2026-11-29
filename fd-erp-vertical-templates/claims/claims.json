@@ -749,6 +749,58 @@
    "targets": [
     "board-doc"
    ]
+  },
+  {
+   "id": "restaurant.heavy-domains",
+   "capability": "餐饮五域切片：中央厨房配方（出成率/逐层工单）、采购三方匹配（只读）、门店排班（工时事实）、会员与储值/积分；明确不提供薪资发放、资金执行、退款/提现、MRP 自动运算",
+   "status": "delivered",
+   "patterns": [
+    "中央厨房",
+    "门店排班",
+    "会员储值",
+    "三方匹配"
+   ],
+   "evidence": [
+    {
+     "kind": "code",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/manufacturing.py",
+     "contains": "def register_recipe"
+    },
+    {
+     "kind": "code",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/procurement_match.py",
+     "contains": "def three_way_match"
+    },
+    {
+     "kind": "code",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/labor.py",
+     "contains": "class LaborBook"
+    },
+    {
+     "kind": "code",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/membership.py",
+     "contains": "class MembershipBook"
+    },
+    {
+     "kind": "test",
+     "ref": "test_recipe_yield_expands_requirements"
+    },
+    {
+     "kind": "test",
+     "ref": "test_clean_match_has_no_diffs"
+    },
+    {
+     "kind": "test",
+     "ref": "test_overlapping_assignment_is_rejected"
+    },
+    {
+     "kind": "test",
+     "ref": "test_member_identifier_is_unique"
+    }
+   ],
+   "targets": [
+    "board-doc"
+   ]
   }
  ],
  "negative_rules": [

@@ -249,6 +249,15 @@ class ProcurementOrchestrator:
 
     def confirm_purchase_order(self, request_id: str,
                                *, decided_by: str = "owner") -> dict[str, Any]:
+        pending = next((e for e in self._events()
+                        if e.get("record") == "purchase_order"
+                        and e.get("request_id") == request_id
+                        and e.get("status") == "pending"), None)
+        if pending is not None and str(pending.get("requested_by")) == str(decided_by):
+            raise TemplateError(
+                "INVALID_ARGUMENT",
+                "采购单须由独立审批人确认：拟稿人不得自批",
+                detail={"request_id": request_id, "actor": str(decided_by)})
         target = self._confirm(request_id, decided_by)
         po = self._latest(target["ref"])
         return {"ref": po["ref"], "status": po["status"],
@@ -282,11 +291,22 @@ class ProcurementOrchestrator:
         """采购单当前态（含供应商回执终态：accepted/rejected）。"""
         return str(self._latest(po_ref).get("status") or "")
 
+    def _po_lines(self, po_ref: str) -> list[dict[str, Any]]:
+        """采购行只在 `proposed` 事件里；后续状态事件不带行。"""
+        for ev in self._events():
+            if ev.get("record") == "purchase_order" and ev.get("ref") == po_ref:
+                lines = (ev.get("payload") or {}).get("lines")
+                if lines:
+                    return [dict(x) for x in lines]
+        return []
+
     def purchase_order(self, po_ref: str) -> dict[str, Any]:
-        """采购单当前态（含行）；不存在或非采购单如实 NOT_FOUND。"""
-        row = self._latest(po_ref)
+        """采购单当前态（注入采购行）；不存在或非采购单如实 NOT_FOUND。"""
+        row = dict(self._latest(po_ref))
         if row.get("record") != "purchase_order":
             raise TemplateError("NOT_FOUND", f"采购订单不存在：{po_ref}")
+        row["payload"] = dict(row.get("payload") or {})
+        row["payload"]["lines"] = self._po_lines(po_ref)
         return row
 
     def received_lines(self, po_ref: str) -> list[dict[str, Any]]:
@@ -410,6 +430,23 @@ class ProcurementOrchestrator:
 
     # ---- 4) 到货预告 ----
 
+    def _to_purchase_unit(self, code: str, qty: Any, from_unit: str,
+                          to_unit: str) -> Decimal | None:
+        """按商品主档单位表把数量换算到采购单位；不可换算返回 None（不猜）。"""
+        value = _dec(qty, "到货数量")
+        src = str(from_unit or "").strip()
+        dst = str(to_unit or "").strip()
+        if not src or not dst or src == dst:
+            return value
+        product = self._master.find_by_code("product", code)
+        if product is None:
+            return None
+        rates = {str(u.get("unit")): _dec(u.get("rate"), "单位换算率")
+                 for u in product["payload"].get("units") or []}
+        if src not in rates or dst not in rates or rates[dst] == 0:
+            return None
+        return value * rates[src] / rates[dst]
+
     def record_arrival_notice(self, po_ref: str, lines: list[dict[str, Any]], *,
                               expected_day: str | None = None,
                               requested_by: str | None = None) -> dict[str, Any]:
@@ -420,6 +457,38 @@ class ProcurementOrchestrator:
                                 f"采购订单未推送/未接单不得录到货预告：{po_ref}")
         if not lines:
             raise TemplateError("INVALID_ARGUMENT", "到货预告行不得为空")
+        # 超收硬拒：按商品单位换算到采购单位后累计比较；单位不可换算时交给
+        # 三方匹配如实报数量差异，不猜。
+        ordered: dict[str, tuple[Decimal, str]] = {}
+        for ln in self._po_lines(po_ref):
+            code = str(ln.get("product_code") or "")
+            if code:
+                ordered[code] = (_dec(ln.get("qty"), "采购量"),
+                                 str(ln.get("purchase_unit") or ""))
+        already: dict[str, Decimal] = {}
+        for rec in self.received_lines(po_ref):
+            code = rec["product_code"]
+            conv = self._to_purchase_unit(code, rec["qty"], rec.get("unit") or "",
+                                          ordered.get(code, (Decimal(0), ""))[1])
+            if conv is not None:
+                already[code] = already.get(code, Decimal(0)) + conv
+        for idx, ln in enumerate(lines, start=1):
+            code = str(ln.get("product_code") or ln.get("product") or "").strip()
+            if not code or code not in ordered:
+                continue
+            cap, unit = ordered[code]
+            conv = self._to_purchase_unit(code, ln.get("qty"), ln.get("unit") or "",
+                                          unit)
+            if conv is None:
+                continue
+            total = already.get(code, Decimal(0)) + conv
+            if total > cap:
+                raise TemplateError(
+                    "INVALID_ARGUMENT",
+                    f"超收（第 {idx} 行）：{code} 采购 {_fmt(cap)} {unit}，"
+                    f"本次折算后累计 {_fmt(total)} {unit}",
+                    detail={"product_code": code, "ordered": _fmt(cap),
+                            "requested": _fmt(conv), "unit": unit})
         ref = _ref("AN", f"{self._tenant}|{po_ref}|{uuid.uuid4().hex}")
         self._append({"record": "arrival_notice", "ref": ref,
                       "event": "created", "status": "open",
@@ -1000,6 +1069,38 @@ class OrderOrchestrator:
                 "payment_ref": payment_ref, "duplicate": False,
                 "amount": _fmt(amt), "currency": currency,
                 "requires_posting": False}
+
+    def cancel_prepaid_order(self, order_ref: str, reason: str, *,
+                             requested_by: str = "storefront") -> dict[str, Any]:
+        """取消**未付款的预付单**（零售/ACP）：不触核信用与资金。
+
+        与 `cancel_order` 的差别只有一条：预付单没有信用占用，取消只留痕，不调
+        `release_credit`（那条路会把 customer_id=None 交给内核）。已到账或已确认的
+        单不可取消——退款不在这条链路里。
+        """
+        ev = self._latest(order_ref)
+        payload = ev.get("payload") or {}
+        if ev.get("record") != "order" or payload.get("settlement_mode") != "prepaid":
+            raise TemplateError("NOT_FOUND", f"预付单不存在：{order_ref}")
+        if ev.get("status") in ("cancelled",):
+            return {"order_ref": order_ref, "status": "cancelled", "duplicate": True}
+        if ev.get("status") != "pending":
+            raise TemplateError("WORKFLOW_STATE",
+                                f"订单不可取消（当前 {ev.get('status')}）：{order_ref}")
+        if any(e.get("record") == "payment_received"
+               and e.get("order_ref") == order_ref
+               and e.get("status") == "accepted"
+               for e in self._events()):
+            raise TemplateError("WORKFLOW_STATE",
+                                f"订单已到账，不可取消（退款不在本链路）：{order_ref}")
+        self._append({"record": "order", "ref": order_ref,
+                      "event": "cancelled", "status": "cancelled",
+                      "payload": {"reason": reason,
+                                  "settlement_mode": "prepaid"},
+                      "requested_by": requested_by,
+                      "note": "预付单取消：无信用占用可回冲，仅留痕"})
+        return {"order_ref": order_ref, "status": "cancelled",
+                "duplicate": False}
 
     def cancel_order(self, order_ref: str, reason: str, *,
                      requested_by: str = "agent") -> dict[str, Any]:

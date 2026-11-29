@@ -42,6 +42,8 @@
   证据：code:fd-erp-vertical-templates/fd_erp_vertical_templates/orchestration.py；endpoint:POST /erp/supply-chain/v1/se/aftersale-requests/{requestId}/complete；test:test_complete_requires_confirmed_matching_inventory
 - **农业溯源台账：基地/地块/品种/投入品档案、播种/施肥/打药/采收/加工/出入库记录（修订留痕、作废不删除）、批次与不可枚举公开令牌、匿名溯源页（白名单字段）、安全间隔期硬门与提醒、Excel 导出与二维码**  
   证据：code:fd-erp-vertical-templates/fd_erp_vertical_templates/agriculture.py；code:fd-erp-vertical-api/fd_erp_vertical_api/agriculture_face.py；code:fd-erp-vertical-api/fd_erp_vertical_api/app.py；test:test_safety_interval_blocks_early_harvest
+- **餐饮五域切片：中央厨房配方（出成率/逐层工单）、采购三方匹配（只读）、门店排班（工时事实）、会员与储值/积分；明确不提供薪资发放、资金执行、退款/提现、MRP 自动运算**  
+  证据：code:fd-erp-vertical-templates/fd_erp_vertical_templates/manufacturing.py；code:fd-erp-vertical-templates/fd_erp_vertical_templates/procurement_match.py；code:fd-erp-vertical-templates/fd_erp_vertical_templates/labor.py；code:fd-erp-vertical-templates/fd_erp_vertical_templates/membership.py；test:test_recipe_yield_expands_requirements；test:test_clean_match_has_no_diffs；test:test_overlapping_assignment_is_rejected；test:test_member_identifier_is_unique
 
 ## 二、规划中（5 条，全部来自挂账清单）
 

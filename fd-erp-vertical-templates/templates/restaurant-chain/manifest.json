@@ -49,5 +49,53 @@
   "payment_channels": "微信支付/支付宝/美团商户侧框架就绪；live 面以实测为准（未实测不宣称）",
   "fund_red_line": "二清红线：无资金池/代收代付/分账执行任何工具面；分成=核对对账单+核对指令，划转走持牌通道",
   "heavy_domains": "中央厨房/采购/BOM/排班/会员：当前不提供（后续渐进模板资产）"
+ },
+ "heavy_domains": {
+  "central_kitchen": {
+   "state": "delivered",
+   "capabilities": [
+    "erp-manufacturing"
+   ],
+   "boundaries": [
+    "单层配方+BOM；逐层工单，不做递归 MRP"
+   ]
+  },
+  "procurement": {
+   "state": "delivered",
+   "capabilities": [
+    "erp-procurement"
+   ],
+   "boundaries": [
+    "三方匹配只读；超收仅报差异，未做硬拒；无付款执行"
+   ]
+  },
+  "bom_recipe": {
+   "state": "delivered",
+   "capabilities": [
+    "erp-manufacturing"
+   ],
+   "boundaries": [
+    "出成率人工登记；不自动补默认值"
+   ]
+  },
+  "labor_scheduling": {
+   "state": "delivered",
+   "capabilities": [
+    "erp-labor-scheduling"
+   ],
+   "boundaries": [
+    "只到工时事实；不算薪/不发放/不接考勤硬件"
+   ]
+  },
+  "membership": {
+   "state": "delivered",
+   "capabilities": [
+    "erp-membership"
+   ],
+   "boundaries": [
+    "储值只记商家负债，不写内核分录（过账口径待定）",
+    "无退款/提现/资金池/代付"
+   ]
+  }
  }
 }
