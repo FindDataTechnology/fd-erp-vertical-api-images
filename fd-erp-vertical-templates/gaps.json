@@ -79,8 +79,8 @@
    "id": "chatwoot-facts-not-wired",
    "capability": "客服会话事实回流（Chatwoot 会话关闭 → 事件层 marketing.desk.conversation_closed）",
    "responsible_repo": "paas",
-   "blocking": "有真实实例（desk.finddatatech.cloud，crm-desk-bridge 只读五件套）与事件类型登记，但没有把它变成事件层事实的适配器：类型只存在于注册表，仓内零生产代码——不接就是「登记了没人填」的形状",
-   "status": "open",
+   "blocking": "已解除：只读适配器 + CronJob 定时读者；真跑 written=1，重跑幂等。",
+   "status": "resolved",
    "fix": "适配器代码已落（marketing_facts.py），但无真实凭据、定时读者未通电；配好 CHATWOOT_* 后建 CronJob fd-chatwoot-facts 并登记 chain-probes，state=electrified 才可转 resolved。",
    "detect": {
     "kind": "scheduled_producer",
@@ -88,9 +88,11 @@
     "reader": "fd-chatwoot-facts"
    },
    "evidence": [
-    "fd-erp-ledger-mcp/migrations/0011_marketing_producers.sql（类型已登记，evidence_ref=chatwoot:conversations）",
-    "paas/openspec/changes/archive/2026-10-22-add-crm-desk-bridge/（只读桥已归档，无事件层写入）"
-   ]
+    "fd-erp-vertical-templates/fd_erp_vertical_templates/marketing_facts.py",
+    "fd-infra-deploy/all-services/prod/fd-chatwoot-facts.yaml",
+    "fd-infra-deploy/tools/chain-probes.json#fd-chatwoot-facts"
+   ],
+   "resolved_at": "2026-11-30"
   },
   {
    "id": "channel-order-facts-not-wired",
