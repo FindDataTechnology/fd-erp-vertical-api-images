@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import sys
+from datetime import datetime, timezone
 from typing import Any, Callable
 
 #: transport: (method, url, headers) -> (status, body)
@@ -24,6 +25,13 @@ class FactError(Exception):
         super().__init__(message)
         self.code = code
         self.message = message
+
+
+def _iso(value: Any) -> str:
+    """载体时间可能是 Unix 秒或 ISO 字符串；内核 occurred_at 只收字符串。"""
+    if isinstance(value, (int, float)):
+        return datetime.fromtimestamp(float(value), tz=timezone.utc).isoformat()
+    return str(value or "")
 
 
 def _httpx_transport(method: str, url: str,
@@ -74,8 +82,8 @@ class ChatwootClosedReader:
                 meta = item.get("meta") or {}
                 rows.append({
                     "conversation_ref": f"{self._account}:{conv_id}",
-                    "closed_at": item.get("last_activity_at")
-                    or item.get("created_at") or "",
+                    "closed_at": _iso(item.get("last_activity_at")
+                                      or item.get("created_at")),
                     "channel": str(meta.get("channel") or ""),
                     "assignee_ref": str((meta.get("assignee") or {}).get("id") or ""),
                     "contact_ref": str((meta.get("sender") or {}).get("id") or ""),
