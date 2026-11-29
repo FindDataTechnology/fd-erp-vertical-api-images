@@ -163,3 +163,50 @@ def validate_theme(raw: Any) -> list[str]:
     for item in parsed["rejected"]:
         problems.append(f"令牌 {item['key']}={item['value']!r} 不可用：{item['reason']}")
     return problems
+
+
+# ---- 租户主题文件（change merchant-storefront-console D3/D4）----
+# 控制台保存的主题落在租户数据目录：文件 > env > 默认为解析优先级。
+# 写用 tmp + os.replace，读者永远看不到半份；坏文件由调用方回落并标注原因。
+
+THEME_FILENAME = "storefront-theme.json"
+
+
+def theme_file_path(data_dir: str) -> "pathlib.Path":
+    import pathlib
+
+    return pathlib.Path(data_dir) / THEME_FILENAME
+
+
+def read_theme_file(data_dir: str) -> tuple[Any | None, str | None]:
+    """读租户主题文件：返回 (声明, 错误原因)。不存在 ⇒ (None, None)。"""
+    path = theme_file_path(data_dir)
+    try:
+        raw = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None, None
+    except OSError as exc:
+        return None, f"主题文件不可读：{exc}"
+    import json
+
+    try:
+        body = json.loads(raw)
+    except json.JSONDecodeError as exc:
+        return None, f"主题文件不是合法 JSON：{exc}"
+    if not isinstance(body, dict):
+        return None, "主题文件须为 JSON 对象"
+    return body, None
+
+
+def write_theme_file(data_dir: str, theme: dict[str, Any]) -> None:
+    """原子写：先写 .tmp 再 os.replace（并发读者只看到旧值或新值）。"""
+    import json
+    import os
+    import pathlib
+
+    path = theme_file_path(data_dir)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = pathlib.Path(str(path) + ".tmp")
+    tmp.write_text(json.dumps(theme, ensure_ascii=False, indent=2) + "\n",
+                   encoding="utf-8")
+    os.replace(tmp, path)

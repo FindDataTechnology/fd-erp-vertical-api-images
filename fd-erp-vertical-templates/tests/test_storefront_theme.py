@@ -71,3 +71,22 @@ def test_manifest_gate_rejects_any_rejected_token():
 def test_parse_is_idempotent():
     raw = {"preset": "market", "tokens": {"accent": "#2f4a36"}}
     assert parse_theme(raw) == parse_theme(raw)
+
+
+def test_theme_file_roundtrip_and_atomic_write(tmp_path):
+    from fd_erp_vertical_templates.storefront_theme import (
+        read_theme_file, write_theme_file)
+
+    assert read_theme_file(str(tmp_path)) == (None, None)
+    write_theme_file(str(tmp_path), {"preset": "market"})
+    body, err = read_theme_file(str(tmp_path))
+    assert err is None and body == {"preset": "market"}
+    assert not (tmp_path / "storefront-theme.json.tmp").exists()
+
+
+def test_bad_theme_file_reports_reason(tmp_path):
+    from fd_erp_vertical_templates.storefront_theme import read_theme_file
+
+    (tmp_path / "storefront-theme.json").write_text("{broken", encoding="utf-8")
+    body, err = read_theme_file(str(tmp_path))
+    assert body is None and "JSON" in err
