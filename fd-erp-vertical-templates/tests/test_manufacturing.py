@@ -257,3 +257,36 @@ def test_status_names_a_ledger_gap(tmp_path):
     assert status["wipOnLedger"] == "50.00"
     assert status["consistent"] is False
     assert status["difference"] == "70.00"
+
+
+# ---- 中央厨房：出成率与逐层工单 ----
+
+def test_recipe_yield_expands_requirements(tmp_path):
+    lane = _lane(tmp_path)
+    lane.register_recipe("SAUCE-1", "10", [{"sku": "RM-1", "qty": "2"}],
+                         yield_rate="0.8", registered_by="owner")
+    out = lane.order("SAUCE-1", "8", ref="WO-Y1")
+    # 8 / (10 × 0.8) = 1 批 → 组件 2
+    assert out["batches"] == "1.000000"
+    assert out["requirements"][0]["qty"] == "2.000000"
+
+
+def test_recipe_requires_yield(tmp_path):
+    lane = _lane(tmp_path)
+    with pytest.raises(TemplateError) as ei:
+        lane.register_recipe("SAUCE-1", "10", [{"sku": "RM-1", "qty": "2"}],
+                             yield_rate=None, registered_by="owner")
+    assert "出成率" in ei.value.message
+
+
+def test_semi_finished_can_have_own_recipe_and_be_component(tmp_path):
+    lane = _lane(tmp_path)
+    lane.register_recipe("SUB-1", "1", [{"sku": "RM-1", "qty": "2"}],
+                         yield_rate="1", registered_by="owner")
+    # 默认单层纪律会拒绝；配方路径允许半成品作为上层组件
+    lane.register_recipe("FG-1", "1", [{"sku": "SUB-1", "qty": "1"}],
+                         yield_rate="1", registered_by="owner")
+    out = lane.order("FG-1", "3", ref="WO-L2")
+    assert out["requirements"][0]["sku"] == "SUB-1"
+    sub = lane.order("SUB-1", "3", ref="WO-L2-SUB")
+    assert sub["requirements"][0]["sku"] == "RM-1"

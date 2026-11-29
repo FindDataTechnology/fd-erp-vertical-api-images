@@ -112,8 +112,14 @@ class ManufacturingLane:
 
     def register_bom(self, product_sku: Any, output_qty: Any,
                      components: Any, *, effective_from: Any = None,
-                     registered_by: str = "owner") -> dict[str, Any]:
-        """登记单层 BOM（人工拍板、追加式修订）。"""
+                     registered_by: str = "owner", yield_rate: Any = None,
+                     allow_semi_finished: bool = False) -> dict[str, Any]:
+        """登记单层 BOM（人工拍板、追加式修订）。
+
+        `yield_rate`（0<y≤1）可选：中央厨房配方用它把损耗算进需求量。
+        `allow_semi_finished=True` 允许半成品既有 BOM 又作为上层组件——多层仍不
+        递归展开，由用户按层逐张建工单；默认 False 保持「单层 BOM」旧纪律。
+        """
         actor = str(registered_by or "").strip()
         if not actor or actor in PROGRAM_ACTORS:
             raise TemplateError(
@@ -155,19 +161,43 @@ class ManufacturingLane:
                             "unit": str(raw.get("unit") or "").strip() or None})
         # 多层 BOM 拒绝，而不是「接受但只算一层」：上层工单会把自制子件当成外购件计价，
         # 账上一点错都看不出来，等对成本时才发现少了一整层的在制品。
-        self._refuse_multilevel(product, seen)
+        yld: Decimal | None = None
+        if yield_rate not in (None, ""):
+            yld = _dec(yield_rate, "出成率")
+            if yld <= 0 or yld > 1:
+                raise TemplateError("INVALID_ARGUMENT",
+                                    f"出成率须在 (0,1] 内：{yield_rate!r}")
+        if not allow_semi_finished:
+            self._refuse_multilevel(product, seen)
         day = (_check_day(effective_from, "生效日期") if effective_from not in (None, "")
                else self._today_str())
         version = len(self._events("bom")) + 1
         rec = {"kind": "bom", "product": product, "outputQty": _fmt_qty(out_qty),
+               "yieldRate": _fmt_qty(yld) if yld is not None else None,
+               "allowSemiFinished": bool(allow_semi_finished),
                "components": cleaned, "effectiveFrom": day,
                "registeredBy": actor, "version": version,
                "recordedAt": self._today_str()}
         self._log.append(rec)
         return {"product": product, "outputQty": _fmt_qty(out_qty),
+                "yieldRate": _fmt_qty(yld) if yld is not None else None,
                 "components": cleaned, "effectiveFrom": day,
                 "version": version,
-                "caliber_note": "单层 BOM；多层请拆成子件并在各层各自登记（本版不递归展开）"}
+                "caliber_note": ("配方/单层 BOM；多层由各层独立工单承载，本版不递归展开")}
+
+    def register_recipe(self, product_sku: Any, output_qty: Any,
+                        components: Any, *, yield_rate: Any,
+                        effective_from: Any = None,
+                        registered_by: str = "owner") -> dict[str, Any]:
+        """中央厨房配方：出成率必填，允许半成品也是组件（仍逐层建工单）。"""
+        if yield_rate in (None, ""):
+            raise TemplateError("INVALID_ARGUMENT",
+                                "配方必须由人工给出出成率 yield_rate（0<y≤1）")
+        return self.register_bom(product_sku, output_qty, components,
+                                 effective_from=effective_from,
+                                 registered_by=registered_by,
+                                 yield_rate=yield_rate,
+                                 allow_semi_finished=True)
 
     def _refuse_multilevel(self, product: str, components: set[str]) -> None:
         """单层 BOM：任何会形成层级的形状都拒，并指出改法。
@@ -229,8 +259,12 @@ class ManufacturingLane:
                 "NOT_FOUND",
                 f"产品 {product} 没有生效的 BOM：先 register_bom",
                 detail={"product": product})
+        # 需求量 = 组件用量 × 目标产出 ÷ (配方产出 × 出成率)
+        out_qty = _dec(bom.get("outputQty") or "1", "配方产出")
+        yld = _dec(bom.get("yieldRate") or "1", "出成率")
+        batches = want / (out_qty * yld)
         requirements = [{"sku": c["sku"],
-                         "qty": _fmt_qty(_dec(c["qty"], "组件用量") * want),
+                         "qty": _fmt_qty(_dec(c["qty"], "组件用量") * batches),
                          "unit": c.get("unit")} for c in bom["components"]]
         rec = {"kind": "order", "ref": tag, "product": product,
                "qty": _fmt_qty(want), "dueOn": (str(due_on) if due_on else None),
@@ -238,8 +272,9 @@ class ManufacturingLane:
                "createdBy": str(created_by or "ops")}
         self._log.append(rec)
         return {"ref": tag, "duplicate": False, "order": rec,
-                "requirements": requirements,
-                "caliber_note": "需求量 = 组件用量 × 工单数量（单层展开）"}
+                "requirements": requirements, "batches": _fmt_qty(batches),
+                "caliber_note": ("需求量 = 组件用量 × 目标产出 ÷ (配方产出 × 出成率)；"
+                                 "多层由各层工单逐层处理")}
 
     def _order(self, ref: Any) -> dict[str, Any]:
         tag = str(ref or "").strip()

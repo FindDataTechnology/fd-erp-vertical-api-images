@@ -282,6 +282,33 @@ class ProcurementOrchestrator:
         """采购单当前态（含供应商回执终态：accepted/rejected）。"""
         return str(self._latest(po_ref).get("status") or "")
 
+    def purchase_order(self, po_ref: str) -> dict[str, Any]:
+        """采购单当前态（含行）；不存在或非采购单如实 NOT_FOUND。"""
+        row = self._latest(po_ref)
+        if row.get("record") != "purchase_order":
+            raise TemplateError("NOT_FOUND", f"采购订单不存在：{po_ref}")
+        return row
+
+    def received_lines(self, po_ref: str) -> list[dict[str, Any]]:
+        """按到货预告聚合已申报收货量（只读；真正的入库事实在库存车道）。"""
+        totals: dict[str, dict[str, Any]] = {}
+        for ev in self._events():
+            if ev.get("record") != "arrival_notice":
+                continue
+            payload = ev.get("payload") or {}
+            if payload.get("po_ref") != po_ref:
+                continue
+            for line in payload.get("lines") or []:
+                code = str(line.get("product_code") or line.get("product") or "")
+                if not code:
+                    continue
+                bucket = totals.setdefault(code, {"product_code": code,
+                                                  "qty": Decimal(0),
+                                                  "unit": line.get("unit")})
+                bucket["qty"] += _dec(line.get("qty"), "到货数量")
+        return [{"product_code": c, "qty": _fmt(v["qty"]), "unit": v["unit"]}
+                for c, v in sorted(totals.items())]
+
     def record_supplier_response(self, po_ref: str, decision: str, *,
                                  note: str = "",
                                  responded_by: str = "supplier-portal"

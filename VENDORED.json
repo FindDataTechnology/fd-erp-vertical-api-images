@@ -1,8 +1,9 @@
 {
-  "purpose": "fd-erp-vertical-api 出片快照源（三同级包）",
+  "purpose": "fd-erp-vertical-api 出片快照源",
   "components": {
-    "fd-erp-vertical-api": "20b842a9e4fd190160f3ff0490f5170b903eab16",
-    "fd-erp-vertical-templates": "43b3427578a2b392962ae99ae850c0356274779b",
+    "fd-erp-vertical-api": "25d88b83622d3134c77fc643a21f0f8025308930",
+    "fd-erp-vertical-templates": "f4a8d463f0e936ff50ef279f2ac7397a9df94538",
     "fd-shop-directory": "cffbd8f5d0c47843148d629826938c7f0ceba224"
-  }
+  },
+  "root_smoke_copy": "scripts/ci-smoke.sh 复制自 fd-erp-vertical-api/scripts/ci-smoke.sh"
 }
