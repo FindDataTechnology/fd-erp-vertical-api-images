@@ -142,10 +142,35 @@ class PricingRuleBook:
                 raise TemplateError("INVALID_ARGUMENT",
                                     "coupon discount_pct 须在 (0, 100) 开区间")
 
+    def find_confirmed(self, layer: str, scope: dict[str, Any]) -> dict[str, Any] | None:
+        """按「同层 + 同作用域」找当前生效的已确认规则（商家改价用）。"""
+        for ev in self._events():
+            if ev.get("event") != "add_rule" or ev.get("status") != "confirmed":
+                continue
+            rule = ev.get("rule") or {}
+            if rule.get("layer") == layer and dict(rule.get("scope") or {}) == dict(scope):
+                return {**rule, "rule_id": ev.get("rule_id")}
+        return None
+
+    def supersede(self, rule_id: str, *, decided_by: str = "owner",
+                  reason: str = "merchant change") -> dict[str, Any]:
+        """把已确认规则标 superseded（不再参与取价/冲突），用于「改价」而非叠加。"""
+        events = self._events()
+        target = next((e for e in events
+                       if e.get("event") == "add_rule" and e.get("rule_id") == rule_id
+                       and e.get("status") == "confirmed"), None)
+        if target is None:
+            raise TemplateError("NOT_FOUND", f"已确认规则不存在：{rule_id}")
+        target["status"] = "superseded"
+        target["superseded_by"] = decided_by
+        target["supersede_reason"] = reason
+        self._log.rewrite(events)
+        return {"rule_id": rule_id, "status": "superseded"}
+
     def _find_conflict(self, candidate: dict[str, Any]) -> dict[str, Any] | None:
         """同层 + 同维度作用域（product/customer 全等）+ 生效期重叠 = 冲突。"""
         for ev in self._events():
-            if ev.get("event") != "add_rule" or ev.get("status") == "rejected":
+            if ev.get("event") != "add_rule" or ev.get("status") in ("rejected", "superseded"):
                 continue
             existing = ev.get("rule") or {}
             if existing.get("layer") != candidate.get("layer"):

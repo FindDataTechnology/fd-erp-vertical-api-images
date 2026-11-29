@@ -6,8 +6,17 @@ from fd_erp_vertical_templates.merchant_changes import ChangeStore
 
 
 class FakePricing:
-    def __init__(self):
+    def __init__(self, existing=None):
         self.rules = []
+        self.existing = existing
+        self.superseded = []
+
+    def find_confirmed(self, layer, scope):
+        return self.existing
+
+    def supersede(self, rule_id, **kw):
+        self.superseded.append(rule_id)
+        return {"rule_id": rule_id, "status": "superseded"}
 
     def add_rule(self, rule):
         self.rules.append(rule)
@@ -51,6 +60,16 @@ def test_apply_price_and_listing(tmp_path):
 
     with pytest_raises():
         store.apply(p["id"], master=master, pricing=pricing)
+
+
+def test_price_replaces_existing_rule(tmp_path):
+    store = ChangeStore("t", tmp_path)
+    pricing = FakePricing(existing={"rule_id": "old-rule"})
+    p = store.stage("price", [{"product_code": "SKU-1", "price": "150",
+                               "channel": "retail"}])
+    store.apply(p["id"], master=FakeMaster(), pricing=pricing)
+    assert pricing.superseded == ["old-rule"]
+    assert pricing.rules[0]["price"] == "150"
 
 
 def test_invalid_payloads_rejected(tmp_path):

@@ -159,7 +159,15 @@ class ChangeStore:
                 raise TemplateError("INVALID_ARGUMENT",
                                     f"改价缺少 channel：{it['product_code']}",
                                     detail={"item": it})
+            scope = {"product_code": it["product_code"], "channel_id": channel}
+            existing = getattr(pricing, "find_confirmed", lambda *a, **k: None)(
+                "retail", scope)
+            if existing:
+                # 改价是「替换」不是「叠加」：旧规则标 superseded，否则同作用域冲突
+                pricing.supersede(existing["rule_id"], decided_by=decided_by,
+                                  reason=f"merchant change {change['id']}")
             rule = {"layer": "retail",
+                    "scope": scope,
                     "scope": {"product_code": it["product_code"],
                               "channel_id": channel},
                     "price": it["price"], "valid_from": today,
