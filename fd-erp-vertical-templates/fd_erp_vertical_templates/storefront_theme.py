@@ -210,3 +210,13 @@ def write_theme_file(data_dir: str, theme: dict[str, Any]) -> None:
     tmp.write_text(json.dumps(theme, ensure_ascii=False, indent=2) + "\n",
                    encoding="utf-8")
     os.replace(tmp, path)
+
+
+def delete_theme_file(data_dir: str) -> bool:
+    """删除租户主题文件（恢复部署 env / 默认预设）。不存在返回 False。"""
+    path = theme_file_path(data_dir)
+    try:
+        path.unlink()
+        return True
+    except FileNotFoundError:
+        return False
