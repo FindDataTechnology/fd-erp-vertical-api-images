@@ -1,0 +1,187 @@
+"""商家变更的暂存与审批车道（change merchant-write-lane）。
+
+为什么单独一层：commerce-agents 的 MerchantBackend 与真实商家都需要「先提案、后审批、
+再写线上」，而我们的主数据/取价本来就有确认车道（add_rule→confirm_rule、
+set_lifecycle→confirm_request）。本模块把「暂存」放在两段确认之前：
+
+    AI/商家 stage  →  文件里的 staged 变更（不碰线上）
+    人工 apply     →  调既有确认车道（规则/生命周期），成功后标 applied
+    人工 discard   →  只改本文件
+
+只支持两类真实拥有写车道的动作：**零售价**与**商品上下架**。库存、促销、campaign
+没有写车道，调用方应如实拒绝（适配器已这么做）。
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+from datetime import date, datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from .errors import TemplateError
+
+KINDS = ("price", "listing")
+
+#: 商品生命周期里允许商家自助切换的两态。
+LISTING_STATES = ("active", "stop_selling")
+
+
+class ChangeStore:
+    """单租户的暂存变更文件：data_dir/merchant-changes-<tenant>.json（原子写）。"""
+
+    def __init__(self, tenant_id: str, data_dir: str | Path):
+        self._tenant = tenant_id
+        self._path = Path(data_dir) / f"merchant-changes-{tenant_id}.json"
+
+    # ---- 存储 ----
+    def _load(self) -> list[dict[str, Any]]:
+        try:
+            body = json.loads(self._path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return []
+        except (OSError, json.JSONDecodeError) as exc:
+            raise TemplateError("WORKFLOW_STATE",
+                                f"暂存变更文件不可读：{exc}") from exc
+        return body.get("changes") or []
+
+    def _save(self, rows: list[dict[str, Any]]) -> None:
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = Path(str(self._path) + ".tmp")
+        tmp.write_text(json.dumps({"tenant_id": self._tenant, "changes": rows},
+                                  ensure_ascii=False, indent=2) + "\n",
+                       encoding="utf-8")
+        os.replace(tmp, self._path)
+
+    # ---- 暂存 ----
+    def stage(self, kind: str, items: list[dict[str, Any]], *,
+              note: str | None = None, requested_by: str = "merchant") -> dict[str, Any]:
+        if kind not in KINDS:
+            raise TemplateError("INVALID_ARGUMENT",
+                                f"变更类型须为 {KINDS}，收到 {kind!r}")
+        rows = self._load()
+        change = {"id": "CH-" + hashlib.sha1(
+            f"{self._tenant}|{datetime.now(timezone.utc).isoformat()}|{len(rows)}"
+            .encode()).hexdigest()[:10].upper(),
+            "kind": kind,
+            "items": self._validate_items(kind, items),
+            "note": note,
+            "status": "staged",
+            "requested_by": requested_by,
+            "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "applied_at": None,
+            "result": None}
+        rows.append(change)
+        self._save(rows)
+        return change
+
+    def list(self, *, status: str | None = None) -> list[dict[str, Any]]:
+        rows = self._load()
+        return [r for r in rows if status is None or r.get("status") == status]
+
+    # ---- 应用 / 丢弃 ----
+    def apply(self, change_id: str, *, master: Any, pricing: Any,
+              decided_by: str = "owner") -> dict[str, Any]:
+        rows = self._load()
+        target = next((r for r in rows if r.get("id") == change_id), None)
+        if target is None:
+            raise TemplateError("NOT_FOUND", f"变更不存在：{change_id}")
+        if target.get("status") != "staged":
+            raise TemplateError("WORKFLOW_STATE",
+                                f"变更不是待审批状态（当前 {target.get('status')}）")
+        results = []
+        if target["kind"] == "price":
+            results = self._apply_price(target, pricing, decided_by)
+        elif target["kind"] == "listing":
+            results = self._apply_listing(target, master, decided_by)
+        target["status"] = "applied"
+        target["applied_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        target["result"] = results
+        self._save(rows)
+        return target
+
+    def discard(self, change_id: str, *, decided_by: str = "owner") -> dict[str, Any]:
+        rows = self._load()
+        target = next((r for r in rows if r.get("id") == change_id), None)
+        if target is None:
+            raise TemplateError("NOT_FOUND", f"变更不存在：{change_id}")
+        if target.get("status") != "staged":
+            raise TemplateError("WORKFLOW_STATE",
+                                f"变更不是待审批状态（当前 {target.get('status')}）")
+        target["status"] = "discarded"
+        target["discarded_by"] = decided_by
+        self._save(rows)
+        return target
+
+    # ---- 内部 ----
+    @staticmethod
+    def _validate_items(kind: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not isinstance(items, list) or not items:
+            raise TemplateError("INVALID_ARGUMENT", "items 须为非空数组")
+        out = []
+        for it in items:
+            if not isinstance(it, dict):
+                raise TemplateError("INVALID_ARGUMENT", "item 须为对象")
+            code = str(it.get("product_code") or it.get("listing_id") or "").strip()
+            if not code:
+                raise TemplateError("INVALID_ARGUMENT", "item 缺 product_code",
+                                    detail={"item": it})
+            row = {"product_code": code}
+            if kind == "price":
+                price = str(it.get("price") or "").strip()
+                try:
+                    if float(price) <= 0:
+                        raise ValueError
+                except ValueError as exc:
+                    raise TemplateError("INVALID_ARGUMENT",
+                                        f"价格须为正数：{it.get('price')!r}",
+                                        detail={"item": it}) from exc
+                row["price"] = price
+                row["channel"] = str(it.get("channel") or "").strip() or None
+            else:
+                state = str(it.get("state") or "").strip()
+                if state not in LISTING_STATES:
+                    raise TemplateError("INVALID_ARGUMENT",
+                                        f"商品状态须为 {LISTING_STATES}，收到 {state!r}",
+                                        detail={"item": it})
+                row["state"] = state
+            out.append(row)
+        return out
+
+    def _apply_price(self, change: dict[str, Any], pricing: Any,
+                     decided_by: str) -> list[dict[str, Any]]:
+        results = []
+        today = date.today().isoformat()
+        for it in change["items"]:
+            channel = it.get("channel")
+            if not channel:
+                raise TemplateError("INVALID_ARGUMENT",
+                                    f"改价缺少 channel：{it['product_code']}",
+                                    detail={"item": it})
+            rule = {"layer": "retail",
+                    "scope": {"product_code": it["product_code"],
+                              "channel_id": channel},
+                    "price": it["price"], "valid_from": today,
+                    "valid_to": "2099-12-31",
+                    "rate_source": f"merchant/console/{self._tenant}/v1"}
+            req = pricing.add_rule(rule)
+            pricing.confirm_rule(req["request_id"], decided_by=decided_by)
+            results.append({"product_code": it["product_code"],
+                            "rule_id": req.get("rule_id"), "price": it["price"]})
+        return results
+
+    def _apply_listing(self, change: dict[str, Any], master: Any,
+                       decided_by: str) -> list[dict[str, Any]]:
+        results = []
+        for it in change["items"]:
+            snap = master.find_by_code("product", it["product_code"])
+            if snap is None:
+                raise TemplateError("NOT_FOUND",
+                                    f"商品未建档：{it['product_code']}")
+            req = master.set_lifecycle(snap["entity_id"], it["state"],
+                                       requested_by=f"merchant:{decided_by}")
+            master.confirm_request(req["request_id"])
+            results.append({"product_code": it["product_code"],
+                            "state": it["state"], "request_id": req["request_id"]})
+        return results
