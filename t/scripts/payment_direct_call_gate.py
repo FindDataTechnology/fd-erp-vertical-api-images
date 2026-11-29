@@ -59,6 +59,10 @@ PAYMENT_HOSTS = (
 #: 允许面：文件相对路径 → 理由。出网单口就是这一个文件。
 ALLOWLIST = {
     "runtime_client.py": "连接器运行时客户端（模板层唯一出网口，目标由 provider/action 决定）",
+    # 2026-11-30：Chatwoot 是**平台自有客服台**，不是商户连接器，不存在 provider/action
+    # 载体；适配器只 GET resolved 会话、不写对端、不放宽商户数据边界。若将来 Chatwoot
+    # 进连接器目录，这条例外必须删除并改走 runtime_client。
+    "marketing_facts.py": "营销事实只读适配器（Chatwoot 平台自有面；只 GET，不写载体）",
 }
 
 

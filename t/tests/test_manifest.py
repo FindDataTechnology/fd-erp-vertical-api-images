@@ -97,10 +97,13 @@ def test_fleet_blueprints_have_escalation():
         bp = json.loads((root / fleet_dir / "template.json").read_text(encoding="utf-8"))
         assert bp["monitoring"]["escalate"]["threshold"]
         refs = [m["ref"] for m in bp["fleet"]["members"]]
-        assert len(refs) == 3
-        # 错峰 ≥30min
+        # 允许按行业扩展岗位，但巡检/核对/拍板三岗必须在。
+        assert len(refs) >= 3
+        if fleet_dir == "dailyclose-fleet":
+            assert {"close-watcher", "reconciler", "decider"} <= set(refs)
+        # 错峰：所有岗位 cadence 互不相同
         crons = [m["cadence"]["cron"] for m in bp["fleet"]["members"]]
-        assert len(set(crons)) == 3
+        assert len(set(crons)) == len(crons)
 
 
 # --------------------------------------------------------------------------

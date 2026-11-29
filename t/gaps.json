@@ -81,15 +81,11 @@
    "responsible_repo": "paas",
    "blocking": "有真实实例（desk.finddatatech.cloud，crm-desk-bridge 只读五件套）与事件类型登记，但没有把它变成事件层事实的适配器：类型只存在于注册表，仓内零生产代码——不接就是「登记了没人填」的形状",
    "status": "open",
-   "fix": "在 paas 侧（或 fd-wire 同形的独立脚本）写只读适配器：按 conversation_ref + closed_at 幂等，写 ingest 车道；凭据走既有 desk 只读面，不进常驻调度。单开一张 change，需要真实实例验收",
+   "fix": "适配器代码已落（marketing_facts.py），但无真实凭据、定时读者未通电；配好 CHATWOOT_* 后建 CronJob fd-chatwoot-facts 并登记 chain-probes，state=electrified 才可转 resolved。",
    "detect": {
-    "kind": "event_type_producer",
+    "kind": "scheduled_producer",
     "event_type": "marketing.desk.conversation_closed",
-    "search": [
-     "fd-wire",
-     "paas",
-     "fd-erp-ledger-mcp"
-    ]
+    "reader": "fd-chatwoot-facts"
    },
    "evidence": [
     "fd-erp-ledger-mcp/migrations/0011_marketing_producers.sql（类型已登记，evidence_ref=chatwoot:conversations）",
@@ -102,15 +98,11 @@
    "responsible_repo": "open-connector-mt",
    "blocking": "连接器目录已有只读面（shopify_admin.orders 等），事件类型也已登记，但没有消费方把付款事实写成事件；本 change 只出契约（类型 + 载荷 + 幂等键约定）",
    "status": "open",
-   "fix": "在连接器只读面之上加事件适配器（按 order_ref 幂等、只取 paid 态、金额与币种原文透传），与 fd-wire 适配器同形；需要 live 连接器凭据才能验收",
+   "fix": "适配器代码已落（marketing_facts.py），但无真实连接器凭据、定时读者未通电；配好渠道连接后建 CronJob fd-channel-facts 并登记 chain-probes。",
    "detect": {
-    "kind": "event_type_producer",
+    "kind": "scheduled_producer",
     "event_type": "marketing.channel.order_paid",
-    "search": [
-     "fd-wire",
-     "open-connector-mt",
-     "fd-erp-ledger-mcp"
-    ]
+    "reader": "fd-channel-facts"
    },
    "evidence": [
     "fd-erp-ledger-mcp/migrations/0011_marketing_producers.sql（类型已登记，evidence_ref=connector:shopify_admin.orders）",

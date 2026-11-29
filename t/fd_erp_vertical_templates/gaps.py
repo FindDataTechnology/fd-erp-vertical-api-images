@@ -98,6 +98,7 @@ def check(*, gaps: str | Path | dict[str, Any] | None = None,
         "status": _load_status(status),
         "catalog_dir": catalog,
         "providers_dir": providers,
+        "probes": REPO.parent / "fd-infra-deploy" / "tools" / "chain-probes.json",
     }
     results: list[dict[str, Any]] = []
     unverified: list[dict[str, Any]] = []
@@ -225,6 +226,27 @@ def _evaluate(detect: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
         if direct:
             details.append("仍有自建 HTTP import")
         return {"verdict": "open", "evidence": "；".join(details)}
+    if kind == "scheduled_producer":
+        # 「类型有没有**在跑的**生产者」：读链探针台账，只有 state=electrified 才算解除；
+        # 只有代码或 probe_only 仍是 open——登记了代码不等于有人定时在跑。
+        path = Path(ctx["probes"])
+        if not path.is_file():
+            return {"verdict": "unverified", "evidence": "chain-probes.json 不在位"}
+        try:
+            body = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            return {"verdict": "unverified", "evidence": "chain-probes.json 不可解析"}
+        name = str(detect.get("reader") or "")
+        hit = next((x for x in body.get("probes") or []
+                    if (x.get("reader") or {}).get("name") == name), None)
+        if hit is None:
+            return {"verdict": "open",
+                    "evidence": f"未登记定时读者 {name}（probe_only/未接线）"}
+        if hit.get("state") == "electrified":
+            return {"verdict": "resolved",
+                    "evidence": f"定时读者 {name} 已通电（{hit.get('chain')}）"}
+        return {"verdict": "open",
+                "evidence": f"定时读者 {name} 状态 {hit.get('state')}（未通电）"}
     if kind == "event_type_producer":
         # 「这个事实类型有没有真生产者」：在指定的仓/目录里找**除迁移与注册表之外**
         # 的代码是否出现过该类型名。只出现在迁移里＝只登记了类型、没人生产事实——

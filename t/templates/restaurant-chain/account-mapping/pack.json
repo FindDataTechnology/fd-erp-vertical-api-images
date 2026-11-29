@@ -70,14 +70,7 @@
     "code": "K-1401",
     "name_zh": "生产成本（在制品）",
     "name_en": "Work in progress",
-    "maps_to": "1401",
-    "kind": "asset"
-   },
-   {
-    "code": "K-1405",
-    "name_zh": "库存商品（成品）",
-    "name_en": "Finished goods",
-    "maps_to": "1405",
+    "maps_to": "1200",
     "kind": "asset"
    }
   ],
