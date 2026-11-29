@@ -1153,6 +1153,67 @@ class OrderOrchestrator:
                 "payment_state": "awaiting_payment",
                 "priced_lines": priced}
 
+    def record_refund(self, order_ref: str, *, amount: str,
+                      currency: str = "CNY", proof_ref: str = "",
+                      idempotency_key: str | None = None,
+                      recorded_by: str = "merchant") -> dict[str, Any]:
+        """登记「退款已发生」事实（钱由商家线下退回；平台不经手资金、不落分录）。
+
+        只允许对已到账的预付单；累计退款不得超过已到账金额；幂等键防重复登记。
+        这是**事实留痕**，不是发起退款：没有退款执行接口。
+        """
+        order = self._latest(order_ref)
+        payload = order.get("payload") or {}
+        if order.get("record") != "order" or payload.get("settlement_mode") != "prepaid":
+            raise TemplateError("NOT_FOUND", f"订单不存在：{order_ref}")
+        events = self._events()
+        paid = [e for e in events if e.get("record") == "payment_received"
+                and e.get("order_ref") == order_ref
+                and e.get("status") == "accepted"]
+        if not paid:
+            raise TemplateError("WORKFLOW_STATE", f"订单未到账，无法登记退款：{order_ref}")
+        try:
+            amt = Decimal(str(amount))
+        except (InvalidOperation, TypeError) as exc:
+            raise TemplateError("INVALID_ARGUMENT", f"退款金额非法：{amount!r}") from exc
+        if amt <= 0:
+            raise TemplateError("INVALID_ARGUMENT", "退款金额须 > 0")
+        if not str(proof_ref or "").strip():
+            raise TemplateError("INVALID_ARGUMENT", "退款登记须给凭据引用 proof_ref",
+                                detail={"missing": "proof_ref"})
+        key = idempotency_key or f"{order_ref}|refund|{_fmt(amt)}"
+        for ev in events:
+            if ev.get("record") == "refund_recorded" \
+                    and ev.get("idempotency_key") == key:
+                return {"refunded": True, "order_ref": order_ref,
+                        "refund_ref": ev.get("ref"), "duplicate": True,
+                        "amount": (ev.get("payload") or {}).get("amount")}
+        paid_total = sum(Decimal(str((e.get("payload") or {}).get("amount") or 0))
+                         for e in paid)
+        refunded = sum(Decimal(str((e.get("payload") or {}).get("amount") or 0))
+                       for e in events if e.get("record") == "refund_recorded"
+                       and e.get("order_ref") == order_ref
+                       and e.get("status") == "accepted")
+        if refunded + amt > paid_total:
+            raise TemplateError(
+                "INVALID_ARGUMENT",
+                f"累计退款将超过已到账金额（已退 {refunded} + 本次 {amt} > {paid_total}）",
+                detail={"refunded": _fmt(refunded), "amount": _fmt(amt),
+                        "paid_total": _fmt(paid_total)})
+        refund_ref = _ref("RF", f"{self._tenant}|{key}")
+        self._append({"record": "refund_recorded", "ref": refund_ref,
+                      "order_ref": order_ref, "idempotency_key": key,
+                      "status": "accepted",
+                      "payload": {"order_ref": order_ref, "amount": _fmt(amt),
+                                  "currency": currency, "proof_ref": str(proof_ref),
+                                  "requires_posting": False},
+                      "requested_by": str(recorded_by),
+                      "note": "退款已发生事实：钱由商家线下退回，平台只记事实、不落分录"})
+        return {"refunded": True, "order_ref": order_ref, "refund_ref": refund_ref,
+                "duplicate": False, "amount": _fmt(amt),
+                "refunded_total": _fmt(refunded + amt),
+                "requires_posting": False}
+
     def cancel_prepaid_order(self, order_ref: str, reason: str, *,
                              requested_by: str = "storefront") -> dict[str, Any]:
         """取消**未付款的预付单**（零售/ACP）：不触核信用与资金。

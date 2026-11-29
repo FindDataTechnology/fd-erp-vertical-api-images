@@ -531,6 +531,27 @@ def test_prepaid_order_without_retail_price_is_rejected(retail_board):
     assert "无可售零售价" in ei.value.message
 
 
+def test_record_refund_requires_payment_and_caps_total(retail_board):
+    board, _k, _m = retail_board
+    out = board.accept_prepaid_order(
+        [{"product_code": "P001", "qty": 2}], DAY, channel=CHANNEL, ship_to=SHIP)
+    ref = out["order_ref"]
+    with pytest.raises(TemplateError) as ei:
+        board.record_refund(ref, amount="10", proof_ref="r0")
+    assert "未到账" in ei.value.message
+    board.record_payment_received(ref, amount="240", proof_ref="bank-p",
+                                  idempotency_key="pay-240")
+    first = board.record_refund(ref, amount="40", proof_ref="rf-1",
+                                idempotency_key="rf-1")
+    assert first["duplicate"] is False and first["refunded_total"] == "40"
+    dup = board.record_refund(ref, amount="40", proof_ref="rf-1",
+                              idempotency_key="rf-1")
+    assert dup["duplicate"] is True
+    with pytest.raises(TemplateError):
+        board.record_refund(ref, amount="300", proof_ref="rf-2",
+                            idempotency_key="rf-2")
+
+
 def test_cancel_prepaid_order_is_trace_only(retail_board):
     """未付款预付单可取消：不触核信用（预付无占用），重复取消幂等。"""
     board, kernel, _m = retail_board
