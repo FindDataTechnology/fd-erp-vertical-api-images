@@ -715,6 +715,40 @@
    "targets": [
     "board-doc"
    ]
+  },
+  {
+   "id": "agri.traceability",
+   "capability": "农业溯源台账：基地/地块/品种/投入品档案、播种/施肥/打药/采收/加工/出入库记录（修订留痕、作废不删除）、批次与不可枚举公开令牌、匿名溯源页（白名单字段）、安全间隔期硬门与提醒、Excel 导出与二维码",
+   "status": "delivered",
+   "patterns": [
+    "农业溯源",
+    "溯源台账",
+    "安全间隔期"
+   ],
+   "evidence": [
+    {
+     "kind": "code",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/agriculture.py",
+     "contains": "class AgricultureBook"
+    },
+    {
+     "kind": "code",
+     "ref": "fd-erp-vertical-api/fd_erp_vertical_api/agriculture_face.py",
+     "contains": "register_agriculture_face"
+    },
+    {
+     "kind": "code",
+     "ref": "fd-erp-vertical-api/fd_erp_vertical_api/app.py",
+     "contains": "register_agriculture_face(app, settings"
+    },
+    {
+     "kind": "test",
+     "ref": "test_safety_interval_blocks_early_harvest"
+    }
+   ],
+   "targets": [
+    "board-doc"
+   ]
   }
  ],
  "negative_rules": [

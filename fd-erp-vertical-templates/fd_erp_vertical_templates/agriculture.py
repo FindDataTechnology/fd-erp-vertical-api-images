@@ -231,7 +231,7 @@ class AgricultureBook:
             data["safe_after"] = (date.fromisoformat(data["date"])
                                   + timedelta(days=n)).isoformat()
         if kind == "harvest":
-            safe = self._latest_safe_after(str(data["plot"]))
+            safe = self._safe_after_for(str(data["plot"]), str(data["date"]))
             if safe and date.fromisoformat(data["date"]) < date.fromisoformat(safe):
                 raise TemplateError(
                     "INVALID_ARGUMENT",
@@ -241,12 +241,20 @@ class AgricultureBook:
             self._require("batch", str(data["batch"]))
         return data
 
-    def _latest_safe_after(self, plot: str) -> str | None:
+    def _safe_after_for(self, plot: str, on_date: str) -> str | None:
+        """该地块在 `on_date` **当日或之前**最近一次施药的可采收日。
+
+        只算不晚于采收日的施药：补录历史时，采收之后才打的药不能反过来把
+        早先的采收判成违规（2026-11-29 修正）。
+        """
         latest: str | None = None
         for op in self.operations(kind="spray", include_voided=False):
-            if str(op["payload"].get("plot")) != plot:
+            p = op["payload"]
+            if str(p.get("plot")) != plot:
                 continue
-            safe = str(op["payload"].get("safe_after") or "")
+            if str(p.get("date") or "") > on_date:
+                continue
+            safe = str(p.get("safe_after") or "")
             if safe and (latest is None or safe > latest):
                 latest = safe
         return latest
@@ -397,9 +405,14 @@ class AgricultureBook:
         safe_after = max([str(op["payload"].get("safe_after")) for op in sprays
                           if op["payload"].get("safe_after")] or [""])
         harvests = [op for op in batch["operations"] if op["kind"] == "harvest"]
-        compliant = (not safe_after or not harvests or
-                     min(date.fromisoformat(str(op["payload"]["date"]))
-                         for op in harvests) >= date.fromisoformat(safe_after))
+        plot_ref = str(batch["payload"].get("plot"))
+        compliant = True
+        for op in harvests:
+            harvest_day = str(op["payload"].get("date"))
+            safe = self._safe_after_for(plot_ref, harvest_day)
+            if safe and date.fromisoformat(harvest_day) < date.fromisoformat(safe):
+                compliant = False
+                break
         out = {
             "batch": batch["payload"].get("code"),
             "product": crop.get("payload", {}).get("name"),
@@ -411,6 +424,32 @@ class AgricultureBook:
                            "safe_after": safe_after or None},
         }
         return {k: out[k] for k in TRACE_WHITELIST}
+
+    def reminders(self, *, days_ahead: int = 3, today: str | None = None
+                  ) -> list[dict[str, Any]]:
+        """安全间隔期提醒（只读）：列出仍不可采收的地块与临近可采收日。
+
+        `imminent` = 距可采收日 ≤ days_ahead；`blocked` = 还早。已过可采收日
+        不再提醒（它已经可以采了），除非存在早于可采收日的采收记录（违规留痕）。
+        """
+        base_day = date.fromisoformat(today or date.today().isoformat())
+        out: list[dict[str, Any]] = []
+        for op in self.operations(kind="spray"):
+            p = op["payload"]
+            safe = str(p.get("safe_after") or "")
+            if not safe:
+                continue
+            due = date.fromisoformat(safe)
+            if due < base_day:
+                continue
+            remaining = (due - base_day).days
+            out.append({"plot": p.get("plot"), "spray_ref": op["ref"],
+                        "sprayed_on": p.get("date"), "safe_after": safe,
+                        "days_remaining": remaining,
+                        "status": "imminent" if remaining <= int(days_ahead)
+                        else "blocked"})
+        out.sort(key=lambda r: (r["safe_after"], str(r["plot"])))
+        return out
 
     def token_of(self, batch_ref: str) -> str:
         return str(self._require("batch", batch_ref)["payload"].get("public_token"))

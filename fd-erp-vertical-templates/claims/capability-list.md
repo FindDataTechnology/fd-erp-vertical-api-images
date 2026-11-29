@@ -40,6 +40,8 @@
   证据：endpoint:POST /erp/supply-chain/v1/wh/receipts；endpoint:POST /erp/supply-chain/v1/wh/issues；endpoint:POST /erp/supply-chain/v1/wh/transfers；endpoint:POST /erp/supply-chain/v1/wh/stocktakes；endpoint:GET /erp/supply-chain/v1/wh/documents/{ref}；endpoint:POST /erp/supply-chain/v1/wh/documents/{ref}/confirm；code:fd-erp-vertical-api/fd_erp_vertical_api/faces.py；code:fd-erp-vertical-api/fd_erp_vertical_api/pagesets.py
 - **售后处置：运营侧接单/审核/完成/驳回，状态只由处置方推进；完成态绑定已确认的库存单据，退货入库/换货出库经库存作业车道产生数量事实；申请与处置动作不直接产生分录**  
   证据：code:fd-erp-vertical-templates/fd_erp_vertical_templates/orchestration.py；endpoint:POST /erp/supply-chain/v1/se/aftersale-requests/{requestId}/complete；test:test_complete_requires_confirmed_matching_inventory
+- **农业溯源台账：基地/地块/品种/投入品档案、播种/施肥/打药/采收/加工/出入库记录（修订留痕、作废不删除）、批次与不可枚举公开令牌、匿名溯源页（白名单字段）、安全间隔期硬门与提醒、Excel 导出与二维码**  
+  证据：code:fd-erp-vertical-templates/fd_erp_vertical_templates/agriculture.py；code:fd-erp-vertical-api/fd_erp_vertical_api/agriculture_face.py；code:fd-erp-vertical-api/fd_erp_vertical_api/app.py；test:test_safety_interval_blocks_early_harvest
 
 ## 二、规划中（5 条，全部来自挂账清单）
 

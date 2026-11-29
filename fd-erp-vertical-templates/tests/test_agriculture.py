@@ -94,6 +94,33 @@ def test_trace_whitelist_and_void_token(book):
     assert book.trace_by_token("guess") is None
 
 
+def test_later_spray_does_not_retroactively_block_earlier_harvest(book):
+    """补录乱序：采收之后才打的药，不能把更早的采收判成违规。"""
+    base = _base(book); plot = _plot(book, base); crop = _crop(book)
+    pest = _pesticide(book)
+    book.record_operation("sow", {"date": "2026-11-01", "plot": plot,
+                                  "crop": crop, "qty": "10", "person": "张三"})
+    book.record_operation("spray", {"date": "2026-11-20", "plot": plot,
+                                    "input": pest, "dilution": "1:1000",
+                                    "person": "张三"})
+    ok = book.record_operation("harvest", {"date": "2026-11-05", "plot": plot,
+                                           "crop": crop, "qty": "5", "person": "张三"})
+    assert ok["payload"]["date"] == "2026-11-05"
+
+
+def test_reminders_lists_blocked_and_imminent(book):
+    base = _base(book); plot = _plot(book, base)
+    pest = _pesticide(book)
+    book.record_operation("spray", {"date": "2026-12-01", "plot": plot,
+                                    "input": pest, "dilution": "1:1000",
+                                    "person": "张三"})  # safe 2026-12-08
+    rows = book.reminders(days_ahead=3, today="2026-12-06")
+    assert rows and rows[0]["status"] == "imminent"
+    assert rows[0]["days_remaining"] == 2
+    # 已过可采收日不再提醒
+    assert book.reminders(days_ahead=3, today="2026-12-09") == []
+
+
 def test_revision_revalidates_and_void_hides(book):
     base = _base(book); plot = _plot(book, base); crop = _crop(book)
     op = book.record_operation("sow", {"date": "2026-11-01", "plot": plot,
