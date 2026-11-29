@@ -1,6 +1,6 @@
 {
   "baseRef": "main",
-  "baseCommit": "ffa1f0d6a15680e8d4d7f3a42c3ecbf316be97e6",
+  "baseCommit": "8234fdcaae0003f51b1def6b61c368f51192e93d",
   "snapshotCommit": "filled in by the publish repo's own commit",
-  "builtAt": "2026-11-29T14:15:04.528Z"
+  "builtAt": "2026-11-29T14:16:32.801Z"
 }

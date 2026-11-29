@@ -2,7 +2,8 @@
   "purpose": "fd-erp-vertical-api 出片快照源：Dockerfile 要求上下文同时含两个同级包目录",
   "components": {
     "fd-erp-vertical-api": "fac599579a80fe6cc7d7d7d3e4ca85fc4a1b5e4a",
-    "fd-erp-vertical-templates": "5a1f98df2d3d6518bdd4e0f40504bd6c5f66b978"
+    "fd-erp-vertical-templates": "5a1f98df2d3d6518bdd4e0f40504bd6c5f66b978",
+    "fd-shop-directory": "cffbd8f"
   },
   "root_smoke_copy": "scripts/ci-smoke.sh 复制自 fd-erp-vertical-api/scripts/ci-smoke.sh（快照根需有它，池的 image.yml 只认上下文根）"
 }
