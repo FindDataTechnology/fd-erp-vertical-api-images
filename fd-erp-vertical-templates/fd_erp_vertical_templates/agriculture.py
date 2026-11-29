@@ -296,17 +296,28 @@ class AgricultureBook:
         return latest
 
     def record_operation(self, kind: str, payload: dict[str, Any], *,
-                         by: str = "ops") -> dict[str, Any]:
+                         by: str = "ops", client_ref: str | None = None
+                         ) -> dict[str, Any]:
         kind = str(kind or "").strip()
         if kind not in OP_KINDS:
             raise TemplateError("INVALID_ARGUMENT",
                                 f"作业类型须为 {'/'.join(OP_KINDS)}，实为 {kind!r}")
+        key = str(client_ref or "").strip()
+        if key:
+            for ev in self._events():
+                if ev.get("record") == "operation" and ev.get("event") == "created" \
+                        and (ev.get("payload") or {}).get("client_ref") == key:
+                    return {**self._fold("operation", str(ev.get("ref"))),
+                            "duplicate": True}
         data = self._validate_operation(kind, dict(payload or {}))
+        if key:
+            data["client_ref"] = key
         ref = self._next_ref("operation", "OP")
         self._append({"record": "operation", "kind": kind, "ref": ref,
                       "event": "created", "payload": data,
                       "at": _now(), "by": str(by)})
-        return {"ref": ref, "kind": kind, **self._fold("operation", ref)}
+        return {"ref": ref, "kind": kind, **self._fold("operation", ref),
+                "duplicate": False}
 
     def operations(self, *, kind: str | None = None, plot: str | None = None,
                    batch: str | None = None, date_from: str | None = None,

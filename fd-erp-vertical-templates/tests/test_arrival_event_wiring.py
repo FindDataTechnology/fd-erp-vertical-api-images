@@ -93,7 +93,7 @@ def po_ref(tmp_path):
             decided_by="owner")
     proc = ProcurementOrchestrator("tpl-arrival", tmp_path / "data", md)
     demand = proc.submit_demand("manual", [
-        {"product_code": "P001", "qty": "5", "unit": "件"},
+        {"product_code": "P001", "qty": "120", "unit": "件"},
         {"product_code": "P002", "qty": "2", "unit": "件"}])
     agg = proc.aggregate_demand([demand["ref"]])
     po = proc.propose_purchase_order(agg["ref"], sid)
@@ -181,7 +181,7 @@ def test_ingest_failure_is_surfaced_per_line(po_ref):
 
     out = proc.record_arrival_notice(
         ref, [{"product_code": "P001", "qty": "1", "unit": "箱"},
-              {"product_code": "P002", "qty": "1", "unit": "箱"}])
+              {"product_code": "P002", "qty": "2", "unit": "件"}])
 
     assert out["kernel"]["ok"] is False
     err = out["kernel"]["errors"][0]
@@ -222,3 +222,15 @@ def test_bad_line_is_reported_without_kernel_call(po_ref):
     out = proc.record_arrival_notice(ref, [{"qty": "1"}])
     assert kernel.calls == []
     assert out["kernel"]["errors"][0]["code"] == "INVALID_ARGUMENT"
+
+
+def test_over_receipt_is_rejected(po_ref):
+    """超收硬拒：折算到采购单位后累计超过采购量即拒。"""
+    tmp_path, md, ref = po_ref
+    proc = ProcurementOrchestrator("tpl-arrival", tmp_path / "data", md)
+    import pytest
+    from fd_erp_vertical_templates.errors import TemplateError
+    with pytest.raises(TemplateError) as ei:
+        proc.record_arrival_notice(ref, [{"product_code": "P001", "qty": "6",
+                                          "unit": "箱"}])
+    assert "超收" in ei.value.message

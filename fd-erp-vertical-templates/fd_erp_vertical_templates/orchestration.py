@@ -477,12 +477,15 @@ class ProcurementOrchestrator:
             if not code or code not in ordered:
                 continue
             cap, unit = ordered[code]
+            if not str(ln.get("unit") or "").strip():
+                continue  # 到货行没写单位：不猜，交三方匹配报数量差异
             conv = self._to_purchase_unit(code, ln.get("qty"), ln.get("unit") or "",
                                           unit)
             if conv is None:
                 continue
             total = already.get(code, Decimal(0)) + conv
-            if total > cap:
+            # 采购量是四舍五入后的字符串，换算值可能多出末位；给 1e-6 容差。
+            if total > cap + Decimal("0.000001"):
                 raise TemplateError(
                     "INVALID_ARGUMENT",
                     f"超收（第 {idx} 行）：{code} 采购 {_fmt(cap)} {unit}，"

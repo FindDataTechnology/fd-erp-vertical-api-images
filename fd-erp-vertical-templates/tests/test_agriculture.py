@@ -136,3 +136,15 @@ def test_revision_revalidates_and_void_hides(book):
     assert book.operations() == []
     assert book.operations(include_voided=True)[0]["voided"] is True
     assert book.history("operation", op["ref"])[-1]["event"] == "voided"
+
+
+def test_operation_client_ref_is_idempotent(book):
+    base = _base(book); plot = _plot(book, base); crop = _crop(book)
+    a = book.record_operation("sow", {"date": "2026-11-01", "plot": plot,
+                                      "crop": crop, "qty": "10", "person": "张三"},
+                              client_ref="ui-1")
+    b = book.record_operation("sow", {"date": "2026-11-01", "plot": plot,
+                                      "crop": crop, "qty": "10", "person": "张三"},
+                              client_ref="ui-1")
+    assert b["duplicate"] is True and b["ref"] == a["ref"]
+    assert len(book.operations()) == 1
