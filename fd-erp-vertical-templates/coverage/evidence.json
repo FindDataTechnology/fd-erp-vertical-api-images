@@ -6,7 +6,7 @@
     ],
     "mcp_tools": 37,
     "placeholder_routes": 5,
-    "routes": 153
+    "routes": 154
   },
   "mcp_tools": [
     "approve_billing_rule",
@@ -52,6 +52,14 @@
     "tool_surface": "../fd-erp-ledger-mcp/tool-surface.json"
   },
   "routes": [
+    {
+      "function": "acp_discovery",
+      "line": 323,
+      "method": "GET",
+      "path": "/.well-known/acp.json",
+      "placeholder": false,
+      "source": "app.py"
+    },
     {
       "function": "cp_dock_slots",
       "line": 1364,
@@ -694,7 +702,7 @@
     },
     {
       "function": "list_pagesets",
-      "line": 317,
+      "line": 355,
       "method": "GET",
       "path": "/erp/supply-chain/v1/pagesets",
       "placeholder": false,
@@ -998,7 +1006,7 @@
     },
     {
       "function": "list_aftersales",
-      "line": 822,
+      "line": 860,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/aftersale-requests",
       "placeholder": false,
@@ -1006,7 +1014,7 @@
     },
     {
       "function": "create_aftersale",
-      "line": 800,
+      "line": 838,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/aftersale-requests",
       "placeholder": false,
@@ -1014,7 +1022,7 @@
     },
     {
       "function": "aftersale_detail",
-      "line": 836,
+      "line": 874,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/aftersale-requests/{request_id}",
       "placeholder": false,
@@ -1022,7 +1030,7 @@
     },
     {
       "function": "get_cart",
-      "line": 413,
+      "line": 451,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/cart",
       "placeholder": false,
@@ -1030,7 +1038,7 @@
     },
     {
       "function": "add_cart_line",
-      "line": 418,
+      "line": 456,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/cart/lines",
       "placeholder": false,
@@ -1038,7 +1046,7 @@
     },
     {
       "function": "remove_cart_line",
-      "line": 439,
+      "line": 477,
       "method": "DELETE",
       "path": "/erp/supply-chain/v1/ue/cart/lines/{line_id}",
       "placeholder": false,
@@ -1046,7 +1054,7 @@
     },
     {
       "function": "price_preview",
-      "line": 446,
+      "line": 484,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/cart/price-preview",
       "placeholder": false,
@@ -1054,7 +1062,7 @@
     },
     {
       "function": "list_invoice_requests",
-      "line": 763,
+      "line": 801,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/invoice-requests",
       "placeholder": false,
@@ -1062,7 +1070,7 @@
     },
     {
       "function": "create_invoice_request",
-      "line": 782,
+      "line": 820,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/invoice-requests",
       "placeholder": false,
@@ -1070,7 +1078,7 @@
     },
     {
       "function": "list_orders",
-      "line": 536,
+      "line": 574,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/orders",
       "placeholder": false,
@@ -1078,7 +1086,7 @@
     },
     {
       "function": "create_order",
-      "line": 483,
+      "line": 521,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/orders",
       "placeholder": false,
@@ -1086,7 +1094,7 @@
     },
     {
       "function": "order_detail",
-      "line": 589,
+      "line": 627,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/orders/{order_id}",
       "placeholder": false,
@@ -1094,7 +1102,7 @@
     },
     {
       "function": "order_fulfillment",
-      "line": 608,
+      "line": 646,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/orders/{order_id}/fulfillment",
       "placeholder": false,
@@ -1102,7 +1110,7 @@
     },
     {
       "function": "trigger_fulfillment",
-      "line": 638,
+      "line": 676,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/orders/{order_id}/fulfillment",
       "placeholder": false,
@@ -1110,7 +1118,7 @@
     },
     {
       "function": "list_categories",
-      "line": 365,
+      "line": 403,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/product-categories",
       "placeholder": false,
@@ -1118,7 +1126,7 @@
     },
     {
       "function": "list_products",
-      "line": 325,
+      "line": 363,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/products",
       "placeholder": false,
@@ -1126,7 +1134,7 @@
     },
     {
       "function": "product_detail",
-      "line": 387,
+      "line": 425,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/products/{product_id}",
       "placeholder": false,
@@ -1134,7 +1142,7 @@
     },
     {
       "function": "create_reconciliation",
-      "line": 723,
+      "line": 761,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/reconciliations",
       "placeholder": false,
@@ -1142,7 +1150,7 @@
     },
     {
       "function": "get_reconciliation",
-      "line": 746,
+      "line": 784,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/reconciliations/{task_id}",
       "placeholder": false,
@@ -1150,7 +1158,7 @@
     },
     {
       "function": "list_statements",
-      "line": 676,
+      "line": 714,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/statements",
       "placeholder": false,
@@ -1158,7 +1166,7 @@
     },
     {
       "function": "statement_detail",
-      "line": 687,
+      "line": 725,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/statements/{statement_id}",
       "placeholder": false,
@@ -1166,7 +1174,7 @@
     },
     {
       "function": "confirm_statement",
-      "line": 693,
+      "line": 731,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/statements/{statement_id}/confirm",
       "placeholder": false,
@@ -1262,7 +1270,7 @@
     },
     {
       "function": "health",
-      "line": 294,
+      "line": 312,
       "method": "GET",
       "path": "/health",
       "placeholder": false,
@@ -1270,7 +1278,7 @@
     },
     {
       "function": "health",
-      "line": 295,
+      "line": 313,
       "method": "GET",
       "path": "/healthz",
       "placeholder": false,

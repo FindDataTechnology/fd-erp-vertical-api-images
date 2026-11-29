@@ -8,11 +8,11 @@
 
 | 资产 | 版本 | 路径 | tags 长度（逐语言） |
 |---|---|---|---|
-| connector-pack | v1.5.4 | `connector-pack/pack.json` | 5/5/5/5 |
-| account-mapping-pack | v1.1.3 | `account-mapping/pack.json` | 4/4/4/4 |
-| recon-fleet | v1.1.4 | `recon-fleet/template.json` | 4/4/4/4 |
+| connector-pack | v1.5.9 | `connector-pack/pack.json` | 5/5/5/5 |
+| account-mapping-pack | v1.1.4 | `account-mapping/pack.json` | 4/4/4/4 |
+| recon-fleet | v1.1.5 | `recon-fleet/template.json` | 4/4/4/4 |
 
-## connector-pack · v1.5.4
+## connector-pack · v1.5.9
 
 > 连接器 pack：能力面逐平台由 capability-matrix.json 生成
 
@@ -27,7 +27,7 @@
 **description**
 
 ```
-跨境电商对账模板·连接器 pack。能力面以包内 capability-matrix.json 为准：Shopify：需一次接入（provider 动作存在（动作面已核对 catalog），但无真实店读取记录（真店 POC 未开，现仅合成 fixture））；TikTok Shop：需一次接入（通道未实现：全仓仅见一句文案，无 provider、无适配器）；淘宝：需一次接入（骨架待锚点客户：目录无 provider，按 ADR 0002 先有客户再实现）；天猫：需一次接入（骨架待锚点客户（与淘宝共用同一 provider））；京东：需一次接入（骨架待锚点客户：目录无 provider）；商家电商 ERP（旺店通/聚水潭等）：需一次接入（通道未实现；国内库存腿的唯一来源，优先实现）；拼多多：不提供（上游接口 schema 缺失，当前不提供；不声明绑定、不留槽位）。凭证 BYOK 经连接器运行时注入，零落库零日志；对外部系统零写入。真实店读写沿 crm-board 2026-10-30 裁决逐店开通。
+跨境电商对账模板·连接器 pack。能力面以包内 capability-matrix.json 为准：Shopify：可读 orders, inventory；缺 settlements；TikTok Shop：需一次接入（通道未实现：全仓仅见一句文案，无 provider、无适配器）；淘宝：需一次接入（骨架待锚点客户：目录无 provider，按 ADR 0002 先有客户再实现）；天猫：需一次接入（骨架待锚点客户（与淘宝共用同一 provider））；京东：需一次接入（骨架待锚点客户：目录无 provider）；商家电商 ERP（旺店通/聚水潭等）：需一次接入（通道未实现；国内库存腿的唯一来源，优先实现）；拼多多：不提供（上游接口 schema 缺失，当前不提供；不声明绑定、不留槽位）；自有渠道（自建店面）：可读 orders, settlements, inventory。凭证 BYOK 经连接器运行时注入，零落库零日志；对外部系统零写入。真实店读写沿 crm-board 2026-10-30 裁决逐店开通。
 ```
 
 **tags**
@@ -47,7 +47,7 @@ Cross-border e-commerce reconciliation connector pack
 **description**
 
 ```
-Connector pack for the cross-border e-commerce reconciliation template. Capability surface follows capability-matrix.json in this pack: Shopify: needs one onboarding; TikTok Shop: needs one onboarding; Taobao: needs one onboarding; Tmall: needs one onboarding; JD: needs one onboarding; Merchant e-commerce ERP: needs one onboarding; Pinduoduo: not offered Per-platform reasons and review windows are recorded in capability-matrix.json. Credentials are injected by the connector runtime (BYOK), never stored or logged; zero writes to external systems. Real-store reads open per store under the crm-board ruling of 2026-10-30.
+Connector pack for the cross-border e-commerce reconciliation template. Capability surface follows capability-matrix.json in this pack: Shopify: ready; TikTok Shop: needs one onboarding; Taobao: needs one onboarding; Tmall: needs one onboarding; JD: needs one onboarding; Merchant e-commerce ERP: needs one onboarding; Pinduoduo: not offered; own_channel: ready Per-platform reasons and review windows are recorded in capability-matrix.json. Credentials are injected by the connector runtime (BYOK), never stored or logged; zero writes to external systems. Real-store reads open per store under the crm-board ruling of 2026-10-30.
 ```
 
 **tags**
@@ -67,7 +67,7 @@ ERP / cross-border e-commerce / reconciliation / connector / BYOK
 **description**
 
 ```
-越境EC照合テンプレート用コネクタパック。能力面は同梱の capability-matrix.json に従います：Shopify: 初回接続が必要；TikTok Shop: 初回接続が必要；Taobao: 初回接続が必要；Tmall: 初回接続が必要；JD: 初回接続が必要；事業者向けEC ERP: 初回接続が必要；Pinduoduo: 提供対象外 プラットフォーム別の理由と再確認期限は capability-matrix.json に記載。資格情報はコネクタランタイム側で注入（BYOK）し、保存もログ出力もしません。外部システムへの書き込みはゼロ。実店舗の読み取りは 2026-10-30 の crm-board 決定に従い店舗ごとに開放します。
+越境EC照合テンプレート用コネクタパック。能力面は同梱の capability-matrix.json に従います：Shopify: 利用可能；TikTok Shop: 初回接続が必要；Taobao: 初回接続が必要；Tmall: 初回接続が必要；JD: 初回接続が必要；事業者向けEC ERP: 初回接続が必要；Pinduoduo: 提供対象外；own_channel: 利用可能 プラットフォーム別の理由と再確認期限は capability-matrix.json に記載。資格情報はコネクタランタイム側で注入（BYOK）し、保存もログ出力もしません。外部システムへの書き込みはゼロ。実店舗の読み取りは 2026-10-30 の crm-board 決定に従い店舗ごとに開放します。
 ```
 
 **tags**
@@ -87,7 +87,7 @@ Pack de conectores para conciliación de comercio electrónico transfronterizo
 **description**
 
 ```
-Pack de conectores para la plantilla de conciliación de comercio electrónico transfronterizo. La capacidad sigue a capability-matrix.json incluido en el pack: Shopify: requiere una conexión; TikTok Shop: requiere una conexión; Taobao: requiere una conexión; Tmall: requiere una conexión; JD: requiere una conexión; ERP de comercio electrónico: requiere una conexión; Pinduoduo: no disponible Los motivos por plataforma y las ventanas de revisión están en capability-matrix.json. Las credenciales las inyecta el runtime del conector (BYOK), sin almacenarse ni registrarse; cero escrituras a sistemas externos. La lectura de tiendas reales se abre tienda por tienda según la decisión de crm-board del 2026-10-30.
+Pack de conectores para la plantilla de conciliación de comercio electrónico transfronterizo. La capacidad sigue a capability-matrix.json incluido en el pack: Shopify: listo; TikTok Shop: requiere una conexión; Taobao: requiere una conexión; Tmall: requiere una conexión; JD: requiere una conexión; ERP de comercio electrónico: requiere una conexión; Pinduoduo: no disponible; own_channel: listo Los motivos por plataforma y las ventanas de revisión están en capability-matrix.json. Las credenciales las inyecta el runtime del conector (BYOK), sin almacenarse ni registrarse; cero escrituras a sistemas externos. La lectura de tiendas reales se abre tienda por tienda según la decisión de crm-board del 2026-10-30.
 ```
 
 **tags**
@@ -107,7 +107,7 @@ Pack de connecteurs pour la réconciliation e-commerce transfrontalière
 **description**
 
 ```
-Pack de connecteurs pour le modèle de réconciliation e-commerce transfrontalière. La capacité suit capability-matrix.json inclus dans le pack : Shopify: connexion à faire ; TikTok Shop: connexion à faire ; Taobao: connexion à faire ; Tmall: connexion à faire ; JD: connexion à faire ; ERP e-commerce marchand: connexion à faire ; Pinduoduo: non proposé Les motifs par plateforme et les fenêtres de revue figurent dans capability-matrix.json. Les identifiants sont injectés par le runtime du connecteur (BYOK), jamais stockés ni journalisés ; aucune écriture vers des systèmes externes. La lecture des boutiques réelles s'ouvre boutique par boutique selon la décision crm-board du 2026-10-30.
+Pack de connecteurs pour le modèle de réconciliation e-commerce transfrontalière. La capacité suit capability-matrix.json inclus dans le pack : Shopify: prêt ; TikTok Shop: connexion à faire ; Taobao: connexion à faire ; Tmall: connexion à faire ; JD: connexion à faire ; ERP e-commerce marchand: connexion à faire ; Pinduoduo: non proposé ; own_channel: prêt Les motifs par plateforme et les fenêtres de revue figurent dans capability-matrix.json. Les identifiants sont injectés par le runtime du connecteur (BYOK), jamais stockés ni journalisés ; aucune écriture vers des systèmes externes. La lecture des boutiques réelles s'ouvre boutique par boutique selon la décision crm-board du 2026-10-30.
 ```
 
 **tags**
@@ -116,7 +116,7 @@ Pack de connecteurs pour le modèle de réconciliation e-commerce transfrontali�
 ERP / e-commerce transfrontalière / réconciliation / connecteur / BYOK
 ```
 
-## account-mapping-pack · v1.1.3
+## account-mapping-pack · v1.1.4
 
 > 科目映射 pack：呈现层口径，替换映射不改账
 
@@ -220,7 +220,7 @@ Pack de mapping de comptes pour le modèle de réconciliation e-commerce transfr
 ERP / e-commerce transfrontalière / mapping de comptes / couche de présentation
 ```
 
-## recon-fleet · v1.1.4
+## recon-fleet · v1.1.5
 
 > 对账舰队模板：巡检/核对/拍板三岗
 
