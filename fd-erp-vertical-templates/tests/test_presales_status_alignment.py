@@ -30,7 +30,13 @@ def _latest() -> dict[str, dict]:
     for line in LEDGER.read_text(encoding="utf-8").splitlines():
         if line.strip():
             row = json.loads(line)
-            out[row["asset_id"]] = row
+            prev = out.get(row["asset_id"])
+            # 文档说的是「已上架」的口径：有 published 行时以 published 为准；
+            # 只有 draft 时才用最新 draft。用最新行会把刚升版的 draft 当成已发布。
+            if row.get("status") == "published":
+                out[row["asset_id"]] = row          # published 永远优先
+            elif prev is None or prev.get("status") != "published":
+                out[row["asset_id"]] = row          # 只有 draft 时取最新 draft
     return out
 
 
