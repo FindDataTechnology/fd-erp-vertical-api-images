@@ -94,7 +94,7 @@
 
 > 注：ERP 行业模板（场景五）当前以模板包 + 测试全绿形态交付（publish-ready），谦面市场 live 上架与真店接入沿商家自带凭证逐店上线节奏，不在免登 demo 矩阵内——如实口径，不入矩阵不冒充入口。
 
-**发布状态（与台账一致，2026-11-24 更新）**：连接器 pack **已上架**（市场 v10 / manifest v1.5.8，四语 en/ja/es/fr 齐全）；科目映射 pack v1.1.3 / 对账舰队模板 v1.1.4 仍为 **draft（待上架）**；跨境与国内五张看板为 **built（产物就绪，未上线）**；私有化整机包 **v1.2.0 出包 SURFACE PASS + VERIFY PASS**。台账见 `fd-erp-vertical-templates/releases/`（`ledger.jsonl` / `READINESS.md` / `ENTRY-MATRIX.md`）。**「待上架」不得读作「已支持」**：能力实底仍是内圈 0 格可得、拼多多 4 格不提供、其余 24 格需一次接入。
+**发布状态（与台账一致，2026-11-24 更新）**：连接器 pack **已上架**（市场 v11 / manifest v1.5.8，四语 en/ja/es/fr 齐全）；科目映射 pack v1.1.3 / 对账舰队模板 v1.1.4 仍为 **draft（待上架）**；跨境与国内五张看板为 **built（产物就绪，未上线）**；私有化整机包 **v1.2.0 出包 SURFACE PASS + VERIFY PASS**。台账见 `fd-erp-vertical-templates/releases/`（`ledger.jsonl` / `READINESS.md` / `ENTRY-MATRIX.md`）。**「待上架」不得读作「已支持」**：能力实底仍是内圈 0 格可得、拼多多 4 格不提供、其余 24 格需一次接入。
 
 | 入口 | 登录 | 试什么 |
 |---|---|---|

@@ -36,7 +36,7 @@ def test_repo_docs_agree_with_matrix():
 
 def test_anchor_claiming_available_is_red(tmp_path):
     doc = tmp_path / "claim.md"
-    doc.write_text("| 店铺经营 | <!-- capability:shopify.orders=available --> |",
+    doc.write_text("| 店铺经营 | <!-- capability:jd.orders=available --> |",
                    encoding="utf-8")
     result = check_template(TEMPLATE, today=date(2026, 11, 10), doc_paths=[doc])
     assert not result["ok"]
@@ -95,5 +95,9 @@ def test_review_pending_covers_every_unmapped_cell():
 
     m = load_matrix(TEMPLATE / "capability-matrix.json", today=date(2026, 11, 10))
     pending = m.review_pending()
-    assert len(pending) == 24
+    # 不写死格数：能力升格会让清单变短（shopify 已升格即 24→23）。
+    expected = {(platform, flow) for (platform, flow), cell in m.cells.items()
+                if cell.status == "unmapped"}
+    assert expected, "矩阵不应全可用——否则这条断言失去意义"
+    assert {(p["platform"], p["flow"]) for p in pending} == expected
     assert {p["next_action"] for p in pending}  # 每条都要有可执行下一步

@@ -142,13 +142,15 @@ def test_version_drift_reports_both_values_and_paths(tmp_path):
     with pytest.raises(TemplateError) as ei:
         load_template_manifest(tpl)
     message = ei.value.message
-    assert "1.0.0" in message and "1.1.0" in message
+    asset_version = json.loads(
+        (tpl / "connector-pack" / "pack.json").read_text(encoding="utf-8"))["version"]
+    assert "1.0.0" in message and asset_version in message
     detail = ei.value.detail
     assert detail["violation"] == "ASSET_VERSION_MISMATCH"
     item = detail["violations"][0]
     assert item["asset"] == "connector_pack"
     assert item["detail"]["declared"] == "1.0.0"
-    assert item["detail"]["asset_version"] == "1.1.0"
+    assert item["detail"]["asset_version"] == asset_version
     # 两个路径都要给：只说「不一致」等于让人自己去找
     assert item["detail"]["manifest"].endswith("manifest.json")
     assert item["detail"]["asset_path"].endswith("connector-pack/pack.json")
@@ -281,10 +283,11 @@ def test_publish_state_contradiction_is_red_then_derived_green(tmp_path):
     assert {"notes", "casting"} <= places
     assert all(x["code"] == "PUBLISH_NOTE_DRIFT" for x in violations)
     notes_v = next(x for x in violations if x["place"] == "notes")
-    assert "已上架：市场 v3" in notes_v["message"]          # 记录值
+    entry = record["packs"]["supply-chain/connector-pack"]
+    assert f"已上架：市场 v{entry['market_version']}" in notes_v["message"]  # 记录值
     assert "未上架" in notes_v["message"]                   # 文件值
     assert notes_v["detail"]["published"] is True
-    assert notes_v["detail"]["market_version"] == 3
+    assert notes_v["detail"]["market_version"] == entry["market_version"]
 
     # 校验器入口同样红（不是只有 check_notes 红）
     assert validate_template(tpl)["ok"] is False

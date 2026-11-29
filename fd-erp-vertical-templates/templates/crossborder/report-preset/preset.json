@@ -166,12 +166,12 @@
  },
  "capability_source": {
   "path": "capability-matrix.json",
-  "fingerprint": "sha256:2513a6e797df69c37b3319f6ea222052fb6af89da62a03d9fe675252032b97d4",
+  "fingerprint": "sha256:26f65b7289f0fcaf7bec488fa0862b8456fb20e3b2d98477cfac878a737e5569",
   "rule": "报表腿的可得性以矩阵为准；不可得腿保留位置并标原因，禁止置 0 或省略"
  },
  "_generated_from": {
   "generator": "scripts/gen_capability_artifacts.py",
-  "fingerprint": "sha256:2513a6e797df69c37b3319f6ea222052fb6af89da62a03d9fe675252032b97d4"
+  "fingerprint": "sha256:26f65b7289f0fcaf7bec488fa0862b8456fb20e3b2d98477cfac878a737e5569"
  },
  "metric_calibers": [
   {

@@ -51,7 +51,11 @@ _SCHEMES = ("runtime:",)
 #: 早先按「目录存在且是 git 仓」判定，结果兄弟仓缺席时 ref 被当成仓内相对路径 →
 #: 文件不存在 → 门假红（CI 上必红）。名单制才能区分「真缺失」与「本机没检出」。
 _KNOWN_SIBLINGS = ("open-connector-mt", "dashboards", "fd-appliance",
-                   "fit", "fleet-packs", "fd-industry-data")
+                   "fit", "fleet-packs", "fd-industry-data",
+                   # 2026-11-30：ERP 三仓与部署仓也是同级兄弟仓；漏登记会让
+                   # CI 单仓 checkout 把它们当成本仓相对路径 → 假红。
+                   "fd-erp", "fd-erp-vertical-api", "fd-erp-ledger-mcp",
+                   "fd-infra-deploy", "fd-official-web", "fd-shop-directory")
 
 
 def _resolve(path_part: str) -> tuple[Path, str, bool]:

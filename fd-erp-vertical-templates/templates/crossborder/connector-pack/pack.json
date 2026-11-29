@@ -287,7 +287,7 @@
  },
  "capability": {
   "source": "capability-matrix.json",
-  "fingerprint": "sha256:2513a6e797df69c37b3319f6ea222052fb6af89da62a03d9fe675252032b97d4",
+  "fingerprint": "sha256:26f65b7289f0fcaf7bec488fa0862b8456fb20e3b2d98477cfac878a737e5569",
   "platforms": {
    "shopify": {
     "display_zh": "Shopify",
@@ -478,7 +478,7 @@
  },
  "_generated_from": {
   "generator": "scripts/gen_capability_artifacts.py",
-  "fingerprint": "sha256:2513a6e797df69c37b3319f6ea222052fb6af89da62a03d9fe675252032b97d4"
+  "fingerprint": "sha256:26f65b7289f0fcaf7bec488fa0862b8456fb20e3b2d98477cfac878a737e5569"
  },
  "notes": "已上架：市场 v10（packId cv0kj9mRHGrz6nNMA7glVg）。连接器包只声明外部系统绑定契约（connector_bindings）与纪律卡，无 MCP 工具面（运行时账务面在 fd-erp-ledger-mcp）；provider 实现归萬星连接器目录；能力面以同包 capability-matrix.json 为准（内圈全为「需一次接入」，拼多多不提供），Shopify payout 只读动作已落地但无真实店读取记录，结算面仍不承诺；凭证 BYOK 经连接器运行时注入，零落库零日志。"
 }

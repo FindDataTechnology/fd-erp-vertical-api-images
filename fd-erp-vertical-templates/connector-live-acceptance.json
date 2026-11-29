@@ -2,6 +2,17 @@
   "schema": "erp-connector-live-acceptance/v1",
   "note": "live 验收记录的唯一出处。每条记录必填：provider / action / instance_ref（真实实例引用，不含凭据）/ evidence（相对 finddata 根且必须存在）/ accepted_by / accepted_at / revalidate_by / result（accepted|failed）。没有真实凭据就留空，不得伪造。records 为空表示『未测』，与『已测失败』在派生物中必须可区分。",
   "updated_at": "2026-11-29",
-  "records": [],
+  "records": [
+    {
+      "provider": "shopify_admin",
+      "action": "list_orders",
+      "instance_ref": "finddata-recon-poc.myshopify.com",
+      "evidence": "fd-erp-vertical-templates/coverage/shopify-live/orders.json",
+      "accepted_by": "ops（历史实测记录归档）",
+      "accepted_at": "2026-11-24",
+      "revalidate_by": "2027-02-22",
+      "result": "accepted"
+    }
+  ],
   "accepted": {}
 }

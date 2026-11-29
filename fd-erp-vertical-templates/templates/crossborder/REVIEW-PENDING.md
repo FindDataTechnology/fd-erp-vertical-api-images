@@ -1,6 +1,6 @@
 # 待补复核清单（能力矩阵）
 
-> 由 `scripts/gen_capability_artifacts.py` 从 `capability-matrix.json` 生成，请勿手改（矩阵指纹 `sha256:2513a6e797df69c37b3319f6ea222052fb6af89da62a03d9fe675252032b97d4`）。
+> 由 `scripts/gen_capability_artifacts.py` 从 `capability-matrix.json` 生成，请勿手改（矩阵指纹 `sha256:26f65b7289f0fcaf7bec488fa0862b8456fb20e3b2d98477cfac878a737e5569`）。
 > 生成时刻的矩阵状态：{'available': 5, 'unavailable': 5, 'unmapped': 23}。
 
 ## 未接通（unmapped）：23 格

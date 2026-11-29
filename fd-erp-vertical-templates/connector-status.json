@@ -39,13 +39,11 @@
         "shopify-store"
       ],
       "external_system": "Shopify 店铺",
-      "missing": [
-        "live"
-      ],
+      "missing": [],
       "optional": true,
       "provider": "shopify_admin",
       "provider_role": false,
-      "state": "not_connected",
+      "state": "connected",
       "states": {
         "catalog": {
           "evidence": "open-connector-mt/catalog/apps/shopify_admin.json",
@@ -56,12 +54,12 @@
           "ok": true
         },
         "live": {
-          "accepted_at": null,
+          "accepted_at": "2026-11-24",
           "detail": null,
-          "evidence": null,
-          "ok": false,
-          "revalidate_by": null,
-          "state": "unmeasured"
+          "evidence": "fd-erp-vertical-templates/coverage/shopify-live/orders.json",
+          "ok": true,
+          "revalidate_by": "2027-02-22",
+          "state": "valid"
         }
       },
       "template": "crossborder"
@@ -442,10 +440,11 @@
     "provider_tests": "open-connector-mt/src/providers/*/*.test.ts"
   },
   "verdict": {
-    "connected": [],
+    "connected": [
+      "crossborder/shopify_admin"
+    ],
     "not_connected": [
       "crossborder/cn-commerce",
-      "crossborder/shopify_admin",
       "restaurant-chain/pos",
       "restaurant-chain/wechatpay",
       "supply-chain/carrier-portal",

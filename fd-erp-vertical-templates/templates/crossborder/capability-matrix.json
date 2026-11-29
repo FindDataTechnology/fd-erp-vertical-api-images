@@ -32,7 +32,7 @@
             },
             {
               "kind": "measured_record",
-              "ref": "fd-erp-vertical-templates/coverage/shopify-live/orders.json",
+              "ref": "coverage/shopify-live/orders.json",
               "note": "实测落盘（1 行，含真响应体）；date 2026-11-24"
             }
           ],
@@ -75,7 +75,7 @@
             },
             {
               "kind": "measured_record",
-              "ref": "fd-erp-vertical-templates/coverage/shopify-live/inventory.json",
+              "ref": "coverage/shopify-live/inventory.json",
               "note": "实测读数落盘（26 行）；date 2026-11-24"
             }
           ],
@@ -374,7 +374,7 @@
             },
             {
               "kind": "measured_record",
-              "ref": "fd-erp/docs/storefront-runbook.md#2-四步链路验收",
+              "ref": "fd-erp/docs/storefront-runbook.md#四步链路验收",
               "note": "四步链路验收脚本与判据；date 2026-11-24"
             }
           ],
@@ -398,7 +398,7 @@
             },
             {
               "kind": "measured_record",
-              "ref": "fd-erp-vertical-templates/templates/supply-chain/... (见 0022 migration)",
+              "ref": "templates/supply-chain/connector-pack/pack.json#connector_bindings",
               "note": "retail_payment_received 事件类型随内核 migration 0022 注册；date 2026-11-24"
             }
           ],
@@ -444,7 +444,7 @@
           "evidence": [
             {
               "kind": "own_implementation",
-              "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/negotiation.py#TradeDesk",
+              "ref": "fd_erp_vertical_templates/negotiation.py#TradeDesk",
               "note": "询价 → 报价 → 接受报价 → 订单；成交价取自报价且订单记 quote_ref 可回溯；报价有时效与总量承诺；协商不产生任何资金动作"
             },
             {

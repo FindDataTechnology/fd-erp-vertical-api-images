@@ -94,14 +94,18 @@ def test_reconcile_reports_shape_and_missing_legs():
     m = load_matrix(MATRIX_PATH, today=date(2026, 11, 10))
     recon = CrossborderRecon("store-1", matrix=m, platform="shopify")
     out = recon.reconcile(orders=ORDERS, payments=PAYMENTS, inventory=INVENTORY)
-    assert out["shape"] == 0
-    assert out["diff_count"] == 0          # 0 = 什么都没核对
-    assert {d["flow"] for d in out["capability_missing"]} == {
-        "orders", "settlements", "inventory"}
-    assert all(r.get("capability_missing") for r in out["pairs"].values())
+    # 不写死形状：矩阵升格会让可对齐腿数从 0 变多；断言与矩阵同源。
+    assert out["shape"] == m.recon_shape("shopify")
+    assert out["capability_missing"]       # 不可得腿必须逐腿归因
+    assert isinstance(out["diff_count"], int) and out["diff_count"] >= 0
+    expected_missing = {flow for flow in ("orders", "settlements", "inventory")
+                        if flow not in m.available_flows("shopify")}
+    assert {d["flow"] for d in out["capability_missing"]} == expected_missing
+    assert any(r.get("capability_missing") for r in out["pairs"].values())
     # 每一对都明确说「为什么没核对」，而不是静默空列表
     for pair in out["pairs"].values():
-        assert pair.get("note")
+        if pair.get("capability_missing"):
+            assert pair.get("note")
 
 
 def test_two_way_recon_when_only_inventory_missing():

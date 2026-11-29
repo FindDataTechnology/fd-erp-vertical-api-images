@@ -72,12 +72,27 @@ def test_matrix_and_connector_status_agree():
 
 
 def test_mechanism_catches_connected_but_matrix_empty():
-    """负例 1：台账说接通、矩阵全不可得 → 必须拦（当前真实状态是「都没接通」）。"""
-    matrix = load_matrix(MATRIX)
+    """负例 1：台账说接通、矩阵全不可得 → 必须拦。
+
+    用**合成的矩阵**而不是当前真矩阵：真矩阵一旦升格（shopify 已可得），
+    这条负例就会因为前提消失而假绿。
+    """
+    from types import SimpleNamespace
+
+    class _EmptyShopifyMatrix:
+        cells = {("shopify", flow): SimpleNamespace(status="unavailable")
+                 for flow in ("orders", "inventory", "refunds", "settlements")}
+
+        def platform_keys(self):
+            return ["shopify"]
+
+        def platform_meta(self, platform):
+            return {"connector": "shopify_admin"}
+
     fake = {"shopify_admin": "connected",
             "tiktok_shop": "not_connected", "taobao": "not_connected",
             "jd": "not_connected", "merchant_erp": "not_connected"}
-    problems = _check(matrix, fake)
+    problems = _check(_EmptyShopifyMatrix(), fake)
     assert any("shopify" in p and "矛盾" in p for p in problems), problems
 
 

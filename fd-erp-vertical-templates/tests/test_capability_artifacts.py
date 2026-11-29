@@ -83,7 +83,7 @@ def test_resolve_sections_keeps_position_and_drops_metrics():
     sections = [{"key": "orders", "label_zh": "订单流", "metrics": ["a", "b"],
                  "leg_flow": "orders"},
                 {"key": "diffs", "label_zh": "差异", "metrics": ["c"]}]
-    out = m.resolve_sections(sections, "shopify")
+    out = m.resolve_sections(sections, "jd")
     assert [s["key"] for s in out] == ["orders", "diffs"]
     assert out[0]["availability"]["status"] == "unmapped"
     assert out[0]["metrics"] == []

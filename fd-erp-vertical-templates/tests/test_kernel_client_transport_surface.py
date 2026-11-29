@@ -38,7 +38,7 @@ TRANSPORT_ADDITIONS: dict[str, tuple[list[str], dict]] = {
     "decide_event": (["stable_id", "decision"], {"note": ""}),
     "submit_posting_rule": (["event_type", "lines"], {"source_ref": None}),
     "approve_posting_rule": (["event_type", "version", "approved_by"], {}),
-    "list_posting_rules": ([], {"event_type": None}),
+    "list_posting_rules": ([], {"event_type": None, "offset": 0, "limit": 100}),
     "list_posting_gaps": ([], {}),
     "bill_period_snapshot": (["period", "snapshots"], {"source_ref": None}),
     "list_billing_rules": ([], {"status": None, "offset": 0, "limit": 100}),
