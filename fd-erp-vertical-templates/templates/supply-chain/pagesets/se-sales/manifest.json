@@ -49,6 +49,8 @@
       "crm.visit.write",
       "alert.handle",
       "statement.confirm.proxy",
+      "aftersale.disposition.read",
+      "aftersale.disposition.write",
       "ai.chat"
     ]
   },
@@ -116,6 +118,21 @@
         "GET /erp/supply-chain/v1/se/orders",
         "GET /erp/supply-chain/v1/se/orders/{orderId}"
       ]
+    },
+    {
+      "id": "se-aftersale-desk",
+      "title": "售后处置",
+      "covers": ["售后处置（接单/审核/完成/驳回）"],
+      "apis": [
+        "GET /erp/supply-chain/v1/se/aftersale-requests",
+        "GET /erp/supply-chain/v1/se/aftersale-requests/{requestId}",
+        "POST /erp/supply-chain/v1/se/aftersale-requests/{requestId}/accept",
+        "POST /erp/supply-chain/v1/se/aftersale-requests/{requestId}/processing",
+        "POST /erp/supply-chain/v1/se/aftersale-requests/{requestId}/complete",
+        "POST /erp/supply-chain/v1/se/aftersale-requests/{requestId}/reject"
+      ],
+      "confirmGate": true,
+      "notes": "完成态要求绑定已确认的入库/出库单；数量事实由库存作业车道产生，处置面不造库存"
     },
     {
       "id": "se-alert-inbox",

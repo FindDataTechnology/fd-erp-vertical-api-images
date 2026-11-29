@@ -5,8 +5,8 @@
       "/healthz"
     ],
     "mcp_tools": 37,
-    "placeholder_routes": 8,
-    "routes": 147
+    "placeholder_routes": 5,
+    "routes": 153
   },
   "mcp_tools": [
     "approve_billing_rule",
@@ -54,7 +54,7 @@
   "routes": [
     {
       "function": "cp_dock_slots",
-      "line": 1160,
+      "line": 1364,
       "method": "GET",
       "path": "/erp/supply-chain/v1/cp/dock-slots",
       "placeholder": true,
@@ -62,7 +62,7 @@
     },
     {
       "function": "cp_freight_statements",
-      "line": 1277,
+      "line": 1481,
       "method": "GET",
       "path": "/erp/supply-chain/v1/cp/freight-statements",
       "placeholder": false,
@@ -70,7 +70,7 @@
     },
     {
       "function": "cp_freight_detail",
-      "line": 1300,
+      "line": 1504,
       "method": "GET",
       "path": "/erp/supply-chain/v1/cp/freight-statements/{statement_id}",
       "placeholder": false,
@@ -78,7 +78,7 @@
     },
     {
       "function": "cp_freight_confirm",
-      "line": 1314,
+      "line": 1518,
       "method": "POST",
       "path": "/erp/supply-chain/v1/cp/freight-statements/{statement_id}/confirm",
       "placeholder": false,
@@ -86,7 +86,7 @@
     },
     {
       "function": "cp_waybills",
-      "line": 1091,
+      "line": 1295,
       "method": "GET",
       "path": "/erp/supply-chain/v1/cp/waybills",
       "placeholder": false,
@@ -94,7 +94,7 @@
     },
     {
       "function": "cp_waybill_detail",
-      "line": 1115,
+      "line": 1319,
       "method": "GET",
       "path": "/erp/supply-chain/v1/cp/waybills/{waybill_id}",
       "placeholder": false,
@@ -102,7 +102,7 @@
     },
     {
       "function": "cp_waybill_accept",
-      "line": 1141,
+      "line": 1345,
       "method": "POST",
       "path": "/erp/supply-chain/v1/cp/waybills/{waybill_id}/accept",
       "placeholder": false,
@@ -110,7 +110,7 @@
     },
     {
       "function": "cp_dock_reserve",
-      "line": 1169,
+      "line": 1373,
       "method": "POST",
       "path": "/erp/supply-chain/v1/cp/waybills/{waybill_id}/dock-reservation",
       "placeholder": false,
@@ -118,7 +118,7 @@
     },
     {
       "function": "cp_waybill_events",
-      "line": 1245,
+      "line": 1449,
       "method": "GET",
       "path": "/erp/supply-chain/v1/cp/waybills/{waybill_id}/events",
       "placeholder": false,
@@ -126,7 +126,7 @@
     },
     {
       "function": "cp_pickup_checkin",
-      "line": 1201,
+      "line": 1405,
       "method": "POST",
       "path": "/erp/supply-chain/v1/cp/waybills/{waybill_id}/pickup-checkin",
       "placeholder": false,
@@ -134,7 +134,7 @@
     },
     {
       "function": "cp_pod_report",
-      "line": 1218,
+      "line": 1422,
       "method": "POST",
       "path": "/erp/supply-chain/v1/cp/waybills/{waybill_id}/pod",
       "placeholder": false,
@@ -142,7 +142,7 @@
     },
     {
       "function": "cp_workspace",
-      "line": 1057,
+      "line": 1261,
       "method": "GET",
       "path": "/erp/supply-chain/v1/cp/workspace",
       "placeholder": false,
@@ -150,7 +150,7 @@
     },
     {
       "function": "fi_assets",
-      "line": 1847,
+      "line": 2051,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/assets",
       "placeholder": false,
@@ -158,7 +158,7 @@
     },
     {
       "function": "fi_register_asset",
-      "line": 1924,
+      "line": 2128,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/assets",
       "placeholder": false,
@@ -166,7 +166,7 @@
     },
     {
       "function": "fi_depreciate",
-      "line": 1893,
+      "line": 2097,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/assets/depreciation/{period}",
       "placeholder": false,
@@ -174,7 +174,7 @@
     },
     {
       "function": "fi_void_depreciation",
-      "line": 1910,
+      "line": 2114,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/assets/depreciation/{period}/void",
       "placeholder": false,
@@ -182,7 +182,7 @@
     },
     {
       "function": "fi_asset_summary",
-      "line": 1852,
+      "line": 2056,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/assets/summary",
       "placeholder": false,
@@ -190,7 +190,7 @@
     },
     {
       "function": "fi_set_asset_threshold",
-      "line": 1861,
+      "line": 2065,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/assets/threshold",
       "placeholder": false,
@@ -198,7 +198,7 @@
     },
     {
       "function": "fi_asset",
-      "line": 1953,
+      "line": 2157,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/assets/{asset_id}",
       "placeholder": false,
@@ -206,7 +206,7 @@
     },
     {
       "function": "fi_asset_book_value",
-      "line": 1968,
+      "line": 2172,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/assets/{asset_id}/book-value",
       "placeholder": false,
@@ -214,7 +214,7 @@
     },
     {
       "function": "fi_asset_plan",
-      "line": 1962,
+      "line": 2166,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/assets/{asset_id}/plan",
       "placeholder": false,
@@ -222,7 +222,7 @@
     },
     {
       "function": "fi_bad_debt_schedule",
-      "line": 1783,
+      "line": 1987,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/bad-debts/schedule",
       "placeholder": false,
@@ -230,7 +230,7 @@
     },
     {
       "function": "fi_set_bad_debt_schedule",
-      "line": 1788,
+      "line": 1992,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/bad-debts/schedule",
       "placeholder": false,
@@ -238,7 +238,7 @@
     },
     {
       "function": "fi_bad_debt_status",
-      "line": 1806,
+      "line": 2010,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/bad-debts/status",
       "placeholder": false,
@@ -246,7 +246,7 @@
     },
     {
       "function": "fi_accrue_bad_debt",
-      "line": 1825,
+      "line": 2029,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/bad-debts/{period}/accrue",
       "placeholder": false,
@@ -254,7 +254,7 @@
     },
     {
       "function": "fi_void_bad_debt",
-      "line": 1831,
+      "line": 2035,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/bad-debts/{period}/void",
       "placeholder": false,
@@ -262,7 +262,7 @@
     },
     {
       "function": "fi_book_balances",
-      "line": 2006,
+      "line": 2210,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/books/balances",
       "placeholder": false,
@@ -270,7 +270,7 @@
     },
     {
       "function": "fi_journal",
-      "line": 2029,
+      "line": 2233,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/books/journal",
       "placeholder": false,
@@ -278,7 +278,7 @@
     },
     {
       "function": "fi_subsidiary_ledger",
-      "line": 2012,
+      "line": 2216,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/books/ledger/{account_code}",
       "placeholder": false,
@@ -286,7 +286,7 @@
     },
     {
       "function": "fi_party_statement",
-      "line": 2056,
+      "line": 2260,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/books/party-statement",
       "placeholder": false,
@@ -294,7 +294,7 @@
     },
     {
       "function": "fi_voucher",
-      "line": 2046,
+      "line": 2250,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/books/voucher/{txn_id}",
       "placeholder": false,
@@ -302,7 +302,7 @@
     },
     {
       "function": "fi_closing_transfer",
-      "line": 1458,
+      "line": 1662,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/closing/{period}/transfer",
       "placeholder": false,
@@ -310,7 +310,7 @@
     },
     {
       "function": "fi_post_cogs",
-      "line": 2102,
+      "line": 2306,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/cost/cogs/{period}",
       "placeholder": false,
@@ -318,7 +318,7 @@
     },
     {
       "function": "fi_cost_issue_price",
-      "line": 2082,
+      "line": 2286,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/cost/issue-price",
       "placeholder": false,
@@ -326,7 +326,7 @@
     },
     {
       "function": "fi_cost_replay",
-      "line": 2073,
+      "line": 2277,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/cost/replay",
       "placeholder": false,
@@ -334,7 +334,7 @@
     },
     {
       "function": "fi_set_standard_cost",
-      "line": 2112,
+      "line": 2316,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/cost/standard",
       "placeholder": false,
@@ -342,7 +342,7 @@
     },
     {
       "function": "fi_register_vat_return",
-      "line": 1714,
+      "line": 1918,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/filings/vat-return",
       "placeholder": false,
@@ -350,7 +350,7 @@
     },
     {
       "function": "fi_fx_rates",
-      "line": 2143,
+      "line": 2347,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/fx/rates",
       "placeholder": false,
@@ -358,7 +358,7 @@
     },
     {
       "function": "fi_register_fx_rates",
-      "line": 2150,
+      "line": 2354,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/fx/rates",
       "placeholder": false,
@@ -366,7 +366,7 @@
     },
     {
       "function": "fi_fx_revalue",
-      "line": 2185,
+      "line": 2389,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/fx/revaluation/{period}",
       "placeholder": false,
@@ -374,7 +374,7 @@
     },
     {
       "function": "fi_fx_status",
-      "line": 2170,
+      "line": 2374,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/fx/status/{period}",
       "placeholder": false,
@@ -382,7 +382,7 @@
     },
     {
       "function": "fi_invoices",
-      "line": 1552,
+      "line": 1756,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/invoices",
       "placeholder": false,
@@ -390,7 +390,7 @@
     },
     {
       "function": "fi_register_invoice",
-      "line": 1588,
+      "line": 1792,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/invoices",
       "placeholder": false,
@@ -398,7 +398,7 @@
     },
     {
       "function": "fi_invoice_deduction",
-      "line": 1559,
+      "line": 1763,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/invoices/deduction",
       "placeholder": false,
@@ -406,7 +406,7 @@
     },
     {
       "function": "fi_invoice_reconciliation",
-      "line": 1565,
+      "line": 1769,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/invoices/reconciliation",
       "placeholder": false,
@@ -414,7 +414,7 @@
     },
     {
       "function": "fi_register_red",
-      "line": 1627,
+      "line": 1831,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/invoices/red",
       "placeholder": false,
@@ -422,7 +422,7 @@
     },
     {
       "function": "fi_invoice",
-      "line": 1580,
+      "line": 1784,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/invoices/{number}",
       "placeholder": false,
@@ -430,7 +430,7 @@
     },
     {
       "function": "fi_certify_invoice",
-      "line": 1614,
+      "line": 1818,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/invoices/{number}/certify",
       "placeholder": false,
@@ -438,7 +438,7 @@
     },
     {
       "function": "fi_post_invoice",
-      "line": 1648,
+      "line": 1852,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/invoices/{number}/post",
       "placeholder": false,
@@ -446,7 +446,7 @@
     },
     {
       "function": "fi_post_red",
-      "line": 1672,
+      "line": 1876,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/invoices/{number}/post-red",
       "placeholder": false,
@@ -454,7 +454,7 @@
     },
     {
       "function": "fi_month_end",
-      "line": 1977,
+      "line": 2181,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/month-end/{period}",
       "placeholder": false,
@@ -462,7 +462,7 @@
     },
     {
       "function": "fi_month_end_close",
-      "line": 1993,
+      "line": 2197,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/month-end/{period}/close",
       "placeholder": false,
@@ -470,7 +470,7 @@
     },
     {
       "function": "fi_month_end_run",
-      "line": 1983,
+      "line": 2187,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/month-end/{period}/run",
       "placeholder": false,
@@ -478,7 +478,7 @@
     },
     {
       "function": "fi_opening",
-      "line": 1426,
+      "line": 1630,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/opening",
       "placeholder": false,
@@ -486,7 +486,7 @@
     },
     {
       "function": "fi_register_opening",
-      "line": 1431,
+      "line": 1635,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/opening",
       "placeholder": false,
@@ -494,7 +494,7 @@
     },
     {
       "function": "fi_payable_aging",
-      "line": 1777,
+      "line": 1981,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/payables/aging",
       "placeholder": false,
@@ -502,7 +502,7 @@
     },
     {
       "function": "fi_periods",
-      "line": 1412,
+      "line": 1616,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/periods",
       "placeholder": false,
@@ -510,7 +510,7 @@
     },
     {
       "function": "fi_period",
-      "line": 1420,
+      "line": 1624,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/periods/{period}",
       "placeholder": false,
@@ -518,7 +518,7 @@
     },
     {
       "function": "fi_close_period",
-      "line": 1464,
+      "line": 1668,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/periods/{period}/close",
       "placeholder": false,
@@ -526,7 +526,7 @@
     },
     {
       "function": "fi_reopen_period",
-      "line": 1478,
+      "line": 1682,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/periods/{period}/reopen",
       "placeholder": false,
@@ -534,7 +534,7 @@
     },
     {
       "function": "fi_period_report",
-      "line": 1492,
+      "line": 1696,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/periods/{period}/report",
       "placeholder": false,
@@ -542,7 +542,7 @@
     },
     {
       "function": "fi_proposals",
-      "line": 1511,
+      "line": 1715,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/proposals",
       "placeholder": false,
@@ -550,7 +550,7 @@
     },
     {
       "function": "fi_proposal",
-      "line": 1518,
+      "line": 1722,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/proposals/{proposal_id}",
       "placeholder": false,
@@ -558,7 +558,7 @@
     },
     {
       "function": "fi_confirm",
-      "line": 1528,
+      "line": 1732,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/proposals/{proposal_id}/confirm",
       "placeholder": false,
@@ -566,7 +566,7 @@
     },
     {
       "function": "fi_reject",
-      "line": 1535,
+      "line": 1739,
       "method": "POST",
       "path": "/erp/supply-chain/v1/fi/proposals/{proposal_id}/reject",
       "placeholder": false,
@@ -574,7 +574,7 @@
     },
     {
       "function": "fi_receivable_aging",
-      "line": 1767,
+      "line": 1971,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/receivables/aging",
       "placeholder": false,
@@ -582,7 +582,7 @@
     },
     {
       "function": "fi_bad_debt_preview",
-      "line": 1813,
+      "line": 2017,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/reports/bad-debt-preview",
       "placeholder": false,
@@ -590,7 +590,7 @@
     },
     {
       "function": "fi_balance_sheet",
-      "line": 1392,
+      "line": 1596,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/reports/balance-sheet",
       "placeholder": false,
@@ -598,7 +598,7 @@
     },
     {
       "function": "fi_cash_flow",
-      "line": 1404,
+      "line": 1608,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/reports/cash-flow",
       "placeholder": false,
@@ -606,7 +606,7 @@
     },
     {
       "function": "fi_cash_flow_indirect",
-      "line": 2134,
+      "line": 2338,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/reports/cash-flow-indirect",
       "placeholder": false,
@@ -614,7 +614,7 @@
     },
     {
       "function": "fi_closing_preview",
-      "line": 1452,
+      "line": 1656,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/reports/closing-preview",
       "placeholder": false,
@@ -622,7 +622,7 @@
     },
     {
       "function": "fi_cogs_preview",
-      "line": 2095,
+      "line": 2299,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/reports/cogs-preview",
       "placeholder": false,
@@ -630,7 +630,7 @@
     },
     {
       "function": "fi_depreciation_preview",
-      "line": 1884,
+      "line": 2088,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/reports/depreciation-preview",
       "placeholder": false,
@@ -638,7 +638,7 @@
     },
     {
       "function": "fi_filing_summary",
-      "line": 1708,
+      "line": 1912,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/reports/filing-summary",
       "placeholder": false,
@@ -646,7 +646,7 @@
     },
     {
       "function": "fi_fx_preview",
-      "line": 2179,
+      "line": 2383,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/reports/fx-revaluation-preview",
       "placeholder": false,
@@ -654,7 +654,7 @@
     },
     {
       "function": "fi_income_statement",
-      "line": 1398,
+      "line": 1602,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/reports/income-statement",
       "placeholder": false,
@@ -662,7 +662,7 @@
     },
     {
       "function": "fi_income_tax_prepay",
-      "line": 1702,
+      "line": 1906,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/reports/income-tax-prepay",
       "placeholder": false,
@@ -670,7 +670,7 @@
     },
     {
       "function": "fi_invoice_summary",
-      "line": 1574,
+      "line": 1778,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/reports/invoice-summary",
       "placeholder": false,
@@ -678,7 +678,7 @@
     },
     {
       "function": "fi_surcharges",
-      "line": 1692,
+      "line": 1896,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/reports/surcharges",
       "placeholder": false,
@@ -686,7 +686,7 @@
     },
     {
       "function": "fi_vat_return",
-      "line": 1728,
+      "line": 1932,
       "method": "GET",
       "path": "/erp/supply-chain/v1/fi/reports/vat-return",
       "placeholder": false,
@@ -694,15 +694,63 @@
     },
     {
       "function": "list_pagesets",
-      "line": 273,
+      "line": 317,
       "method": "GET",
       "path": "/erp/supply-chain/v1/pagesets",
       "placeholder": false,
       "source": "app.py"
     },
     {
+      "function": "se_aftersale_queue",
+      "line": 691,
+      "method": "GET",
+      "path": "/erp/supply-chain/v1/se/aftersale-requests",
+      "placeholder": false,
+      "source": "faces.py"
+    },
+    {
+      "function": "se_aftersale_detail",
+      "line": 704,
+      "method": "GET",
+      "path": "/erp/supply-chain/v1/se/aftersale-requests/{request_id}",
+      "placeholder": false,
+      "source": "faces.py"
+    },
+    {
+      "function": "se_aftersale_accept",
+      "line": 713,
+      "method": "POST",
+      "path": "/erp/supply-chain/v1/se/aftersale-requests/{request_id}/accept",
+      "placeholder": false,
+      "source": "faces.py"
+    },
+    {
+      "function": "se_aftersale_complete",
+      "line": 729,
+      "method": "POST",
+      "path": "/erp/supply-chain/v1/se/aftersale-requests/{request_id}/complete",
+      "placeholder": false,
+      "source": "faces.py"
+    },
+    {
+      "function": "se_aftersale_processing",
+      "line": 721,
+      "method": "POST",
+      "path": "/erp/supply-chain/v1/se/aftersale-requests/{request_id}/processing",
+      "placeholder": false,
+      "source": "faces.py"
+    },
+    {
+      "function": "se_aftersale_reject",
+      "line": 742,
+      "method": "POST",
+      "path": "/erp/supply-chain/v1/se/aftersale-requests/{request_id}/reject",
+      "placeholder": false,
+      "source": "faces.py"
+    },
+    {
       "function": "se_alerts",
-      "line": 552,
+      "line": 586,
       "method": "GET",
       "path": "/erp/supply-chain/v1/se/alerts",
       "placeholder": false,
@@ -710,7 +758,7 @@
     },
     {
       "function": "se_alert_handle",
-      "line": 562,
+      "line": 596,
       "method": "POST",
       "path": "/erp/supply-chain/v1/se/alerts/{alert_id}/handle",
       "placeholder": false,
@@ -718,7 +766,7 @@
     },
     {
       "function": "se_customers",
-      "line": 247,
+      "line": 281,
       "method": "GET",
       "path": "/erp/supply-chain/v1/se/customers",
       "placeholder": false,
@@ -726,7 +774,7 @@
     },
     {
       "function": "se_customer_360",
-      "line": 275,
+      "line": 309,
       "method": "GET",
       "path": "/erp/supply-chain/v1/se/customers/{customer_id}",
       "placeholder": false,
@@ -734,7 +782,7 @@
     },
     {
       "function": "se_customer_orders",
-      "line": 300,
+      "line": 334,
       "method": "GET",
       "path": "/erp/supply-chain/v1/se/customers/{customer_id}/orders",
       "placeholder": false,
@@ -742,7 +790,7 @@
     },
     {
       "function": "se_list_invoice_requests",
-      "line": 375,
+      "line": 409,
       "method": "GET",
       "path": "/erp/supply-chain/v1/se/invoice-requests",
       "placeholder": false,
@@ -750,7 +798,7 @@
     },
     {
       "function": "se_decide_invoice_request",
-      "line": 396,
+      "line": 430,
       "method": "POST",
       "path": "/erp/supply-chain/v1/se/invoice-requests/{request_id}/decide",
       "placeholder": false,
@@ -758,7 +806,7 @@
     },
     {
       "function": "se_list_leads",
-      "line": 316,
+      "line": 350,
       "method": "GET",
       "path": "/erp/supply-chain/v1/se/leads",
       "placeholder": false,
@@ -766,7 +814,7 @@
     },
     {
       "function": "se_create_lead",
-      "line": 328,
+      "line": 362,
       "method": "POST",
       "path": "/erp/supply-chain/v1/se/leads",
       "placeholder": false,
@@ -774,7 +822,7 @@
     },
     {
       "function": "se_orders",
-      "line": 477,
+      "line": 511,
       "method": "GET",
       "path": "/erp/supply-chain/v1/se/orders",
       "placeholder": false,
@@ -782,7 +830,7 @@
     },
     {
       "function": "se_order_proxy",
-      "line": 437,
+      "line": 471,
       "method": "POST",
       "path": "/erp/supply-chain/v1/se/orders/proxy",
       "placeholder": false,
@@ -790,7 +838,7 @@
     },
     {
       "function": "se_order_detail",
-      "line": 505,
+      "line": 539,
       "method": "GET",
       "path": "/erp/supply-chain/v1/se/orders/{order_id}",
       "placeholder": false,
@@ -798,7 +846,7 @@
     },
     {
       "function": "se_statements",
-      "line": 586,
+      "line": 620,
       "method": "GET",
       "path": "/erp/supply-chain/v1/se/statements",
       "placeholder": false,
@@ -806,15 +854,15 @@
     },
     {
       "function": "se_statement_push",
-      "line": 600,
+      "line": 634,
       "method": "POST",
       "path": "/erp/supply-chain/v1/se/statements/{statement_id}/push",
-      "placeholder": true,
+      "placeholder": false,
       "source": "faces.py"
     },
     {
       "function": "se_list_visits",
-      "line": 352,
+      "line": 386,
       "method": "GET",
       "path": "/erp/supply-chain/v1/se/visits",
       "placeholder": false,
@@ -822,7 +870,7 @@
     },
     {
       "function": "se_create_visit",
-      "line": 334,
+      "line": 368,
       "method": "POST",
       "path": "/erp/supply-chain/v1/se/visits",
       "placeholder": false,
@@ -830,7 +878,7 @@
     },
     {
       "function": "se_workspace",
-      "line": 217,
+      "line": 251,
       "method": "GET",
       "path": "/erp/supply-chain/v1/se/workspace",
       "placeholder": false,
@@ -838,7 +886,7 @@
     },
     {
       "function": "sp_arrival_notices",
-      "line": 860,
+      "line": 1001,
       "method": "GET",
       "path": "/erp/supply-chain/v1/sp/arrival-notices",
       "placeholder": false,
@@ -846,7 +894,7 @@
     },
     {
       "function": "sp_arrival_notice_create",
-      "line": 878,
+      "line": 1019,
       "method": "POST",
       "path": "/erp/supply-chain/v1/sp/arrival-notices",
       "placeholder": false,
@@ -854,7 +902,7 @@
     },
     {
       "function": "sp_inventory",
-      "line": 896,
+      "line": 1037,
       "method": "GET",
       "path": "/erp/supply-chain/v1/sp/inventory",
       "placeholder": false,
@@ -862,23 +910,23 @@
     },
     {
       "function": "sp_invoice_list",
-      "line": 963,
+      "line": 1152,
       "method": "GET",
       "path": "/erp/supply-chain/v1/sp/invoices",
-      "placeholder": true,
+      "placeholder": false,
       "source": "faces.py"
     },
     {
       "function": "sp_invoice_upload",
-      "line": 955,
+      "line": 1101,
       "method": "POST",
       "path": "/erp/supply-chain/v1/sp/invoices",
-      "placeholder": true,
+      "placeholder": false,
       "source": "faces.py"
     },
     {
       "function": "sp_purchase_orders",
-      "line": 758,
+      "line": 899,
       "method": "GET",
       "path": "/erp/supply-chain/v1/sp/purchase-orders",
       "placeholder": false,
@@ -886,7 +934,7 @@
     },
     {
       "function": "sp_po_detail",
-      "line": 789,
+      "line": 930,
       "method": "GET",
       "path": "/erp/supply-chain/v1/sp/purchase-orders/{po_id}",
       "placeholder": false,
@@ -894,7 +942,7 @@
     },
     {
       "function": "sp_po_accept",
-      "line": 817,
+      "line": 958,
       "method": "POST",
       "path": "/erp/supply-chain/v1/sp/purchase-orders/{po_id}/accept",
       "placeholder": false,
@@ -902,7 +950,7 @@
     },
     {
       "function": "sp_delivery_feedback",
-      "line": 839,
+      "line": 980,
       "method": "POST",
       "path": "/erp/supply-chain/v1/sp/purchase-orders/{po_id}/delivery-feedback",
       "placeholder": false,
@@ -910,7 +958,7 @@
     },
     {
       "function": "sp_settlements",
-      "line": 971,
+      "line": 1173,
       "method": "GET",
       "path": "/erp/supply-chain/v1/sp/settlements",
       "placeholder": true,
@@ -918,7 +966,7 @@
     },
     {
       "function": "sp_statements",
-      "line": 929,
+      "line": 1072,
       "method": "GET",
       "path": "/erp/supply-chain/v1/sp/statements",
       "placeholder": true,
@@ -926,7 +974,7 @@
     },
     {
       "function": "sp_statement_detail",
-      "line": 936,
+      "line": 1079,
       "method": "GET",
       "path": "/erp/supply-chain/v1/sp/statements/{statement_id}",
       "placeholder": true,
@@ -934,7 +982,7 @@
     },
     {
       "function": "sp_statement_confirm",
-      "line": 941,
+      "line": 1084,
       "method": "POST",
       "path": "/erp/supply-chain/v1/sp/statements/{statement_id}/confirm",
       "placeholder": true,
@@ -942,7 +990,7 @@
     },
     {
       "function": "sp_workspace",
-      "line": 724,
+      "line": 865,
       "method": "GET",
       "path": "/erp/supply-chain/v1/sp/workspace",
       "placeholder": false,
@@ -950,7 +998,7 @@
     },
     {
       "function": "list_aftersales",
-      "line": 778,
+      "line": 822,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/aftersale-requests",
       "placeholder": false,
@@ -958,7 +1006,7 @@
     },
     {
       "function": "create_aftersale",
-      "line": 756,
+      "line": 800,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/aftersale-requests",
       "placeholder": false,
@@ -966,7 +1014,7 @@
     },
     {
       "function": "aftersale_detail",
-      "line": 792,
+      "line": 836,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/aftersale-requests/{request_id}",
       "placeholder": false,
@@ -974,7 +1022,7 @@
     },
     {
       "function": "get_cart",
-      "line": 369,
+      "line": 413,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/cart",
       "placeholder": false,
@@ -982,7 +1030,7 @@
     },
     {
       "function": "add_cart_line",
-      "line": 374,
+      "line": 418,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/cart/lines",
       "placeholder": false,
@@ -990,7 +1038,7 @@
     },
     {
       "function": "remove_cart_line",
-      "line": 395,
+      "line": 439,
       "method": "DELETE",
       "path": "/erp/supply-chain/v1/ue/cart/lines/{line_id}",
       "placeholder": false,
@@ -998,7 +1046,7 @@
     },
     {
       "function": "price_preview",
-      "line": 402,
+      "line": 446,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/cart/price-preview",
       "placeholder": false,
@@ -1006,7 +1054,7 @@
     },
     {
       "function": "list_invoice_requests",
-      "line": 719,
+      "line": 763,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/invoice-requests",
       "placeholder": false,
@@ -1014,7 +1062,7 @@
     },
     {
       "function": "create_invoice_request",
-      "line": 738,
+      "line": 782,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/invoice-requests",
       "placeholder": false,
@@ -1022,7 +1070,7 @@
     },
     {
       "function": "list_orders",
-      "line": 492,
+      "line": 536,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/orders",
       "placeholder": false,
@@ -1030,7 +1078,7 @@
     },
     {
       "function": "create_order",
-      "line": 439,
+      "line": 483,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/orders",
       "placeholder": false,
@@ -1038,7 +1086,7 @@
     },
     {
       "function": "order_detail",
-      "line": 545,
+      "line": 589,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/orders/{order_id}",
       "placeholder": false,
@@ -1046,7 +1094,7 @@
     },
     {
       "function": "order_fulfillment",
-      "line": 564,
+      "line": 608,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/orders/{order_id}/fulfillment",
       "placeholder": false,
@@ -1054,7 +1102,7 @@
     },
     {
       "function": "trigger_fulfillment",
-      "line": 594,
+      "line": 638,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/orders/{order_id}/fulfillment",
       "placeholder": false,
@@ -1062,7 +1110,7 @@
     },
     {
       "function": "list_categories",
-      "line": 321,
+      "line": 365,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/product-categories",
       "placeholder": false,
@@ -1070,7 +1118,7 @@
     },
     {
       "function": "list_products",
-      "line": 281,
+      "line": 325,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/products",
       "placeholder": false,
@@ -1078,7 +1126,7 @@
     },
     {
       "function": "product_detail",
-      "line": 343,
+      "line": 387,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/products/{product_id}",
       "placeholder": false,
@@ -1086,7 +1134,7 @@
     },
     {
       "function": "create_reconciliation",
-      "line": 679,
+      "line": 723,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/reconciliations",
       "placeholder": false,
@@ -1094,7 +1142,7 @@
     },
     {
       "function": "get_reconciliation",
-      "line": 702,
+      "line": 746,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/reconciliations/{task_id}",
       "placeholder": false,
@@ -1102,7 +1150,7 @@
     },
     {
       "function": "list_statements",
-      "line": 632,
+      "line": 676,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/statements",
       "placeholder": false,
@@ -1110,7 +1158,7 @@
     },
     {
       "function": "statement_detail",
-      "line": 643,
+      "line": 687,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/statements/{statement_id}",
       "placeholder": false,
@@ -1118,7 +1166,7 @@
     },
     {
       "function": "confirm_statement",
-      "line": 649,
+      "line": 693,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/statements/{statement_id}/confirm",
       "placeholder": false,
@@ -1126,7 +1174,7 @@
     },
     {
       "function": "wh_document",
-      "line": 2398,
+      "line": 2602,
       "method": "GET",
       "path": "/erp/supply-chain/v1/wh/documents/{ref}",
       "placeholder": false,
@@ -1134,7 +1182,7 @@
     },
     {
       "function": "wh_confirm",
-      "line": 2443,
+      "line": 2647,
       "method": "POST",
       "path": "/erp/supply-chain/v1/wh/documents/{ref}/confirm",
       "placeholder": false,
@@ -1142,7 +1190,7 @@
     },
     {
       "function": "wh_reject",
-      "line": 2521,
+      "line": 2725,
       "method": "POST",
       "path": "/erp/supply-chain/v1/wh/documents/{ref}/reject",
       "placeholder": false,
@@ -1150,7 +1198,7 @@
     },
     {
       "function": "wh_list_issues",
-      "line": 2304,
+      "line": 2508,
       "method": "GET",
       "path": "/erp/supply-chain/v1/wh/issues",
       "placeholder": false,
@@ -1158,7 +1206,7 @@
     },
     {
       "function": "wh_create_issue",
-      "line": 2291,
+      "line": 2495,
       "method": "POST",
       "path": "/erp/supply-chain/v1/wh/issues",
       "placeholder": false,
@@ -1166,7 +1214,7 @@
     },
     {
       "function": "wh_list_receipts",
-      "line": 2283,
+      "line": 2487,
       "method": "GET",
       "path": "/erp/supply-chain/v1/wh/receipts",
       "placeholder": false,
@@ -1174,7 +1222,7 @@
     },
     {
       "function": "wh_create_receipt",
-      "line": 2270,
+      "line": 2474,
       "method": "POST",
       "path": "/erp/supply-chain/v1/wh/receipts",
       "placeholder": false,
@@ -1182,7 +1230,7 @@
     },
     {
       "function": "wh_list_stocktakes",
-      "line": 2347,
+      "line": 2551,
       "method": "GET",
       "path": "/erp/supply-chain/v1/wh/stocktakes",
       "placeholder": false,
@@ -1190,7 +1238,7 @@
     },
     {
       "function": "wh_create_stocktake",
-      "line": 2334,
+      "line": 2538,
       "method": "POST",
       "path": "/erp/supply-chain/v1/wh/stocktakes",
       "placeholder": false,
@@ -1198,7 +1246,7 @@
     },
     {
       "function": "wh_list_transfers",
-      "line": 2327,
+      "line": 2531,
       "method": "GET",
       "path": "/erp/supply-chain/v1/wh/transfers",
       "placeholder": false,
@@ -1206,7 +1254,7 @@
     },
     {
       "function": "wh_create_transfer",
-      "line": 2311,
+      "line": 2515,
       "method": "POST",
       "path": "/erp/supply-chain/v1/wh/transfers",
       "placeholder": false,
@@ -1214,7 +1262,7 @@
     },
     {
       "function": "health",
-      "line": 250,
+      "line": 294,
       "method": "GET",
       "path": "/health",
       "placeholder": false,
@@ -1222,7 +1270,7 @@
     },
     {
       "function": "health",
-      "line": 251,
+      "line": 295,
       "method": "GET",
       "path": "/healthz",
       "placeholder": false,

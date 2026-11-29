@@ -1,5 +1,7 @@
 {
   "schema": "erp-connector-live-acceptance/v1",
-  "note": "live 验收记录的唯一出处。live 态只能在这里写入并附证据路径（相对 finddata 根）；evidence 指向的文件必须真实存在，否则派生器判失败。没有真实凭据就不要写。",
+  "note": "live 验收记录的唯一出处。每条记录必填：provider / action / instance_ref（真实实例引用，不含凭据）/ evidence（相对 finddata 根且必须存在）/ accepted_by / accepted_at / revalidate_by / result（accepted|failed）。没有真实凭据就留空，不得伪造。records 为空表示『未测』，与『已测失败』在派生物中必须可区分。",
+  "updated_at": "2026-11-29",
+  "records": [],
   "accepted": {}
 }

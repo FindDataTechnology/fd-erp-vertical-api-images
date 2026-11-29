@@ -25,8 +25,11 @@
         },
         "live": {
           "accepted_at": null,
+          "detail": null,
           "evidence": null,
-          "ok": false
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
         }
       },
       "template": "crossborder"
@@ -54,8 +57,11 @@
         },
         "live": {
           "accepted_at": null,
+          "detail": null,
           "evidence": null,
-          "ok": false
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
         }
       },
       "template": "crossborder"
@@ -85,8 +91,11 @@
         },
         "live": {
           "accepted_at": null,
+          "detail": null,
           "evidence": null,
-          "ok": false
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
         }
       },
       "template": "restaurant-chain"
@@ -114,8 +123,11 @@
         },
         "live": {
           "accepted_at": null,
+          "detail": null,
           "evidence": null,
-          "ok": false
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
         }
       },
       "template": "restaurant-chain"
@@ -145,8 +157,11 @@
         },
         "live": {
           "accepted_at": null,
+          "detail": null,
           "evidence": null,
-          "ok": false
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
         }
       },
       "template": "supply-chain"
@@ -174,8 +189,11 @@
         },
         "live": {
           "accepted_at": null,
+          "detail": null,
           "evidence": null,
-          "ok": false
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
         }
       },
       "template": "supply-chain"
@@ -203,8 +221,11 @@
         },
         "live": {
           "accepted_at": null,
+          "detail": null,
           "evidence": null,
-          "ok": false
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
         }
       },
       "template": "supply-chain"
@@ -232,8 +253,11 @@
         },
         "live": {
           "accepted_at": null,
+          "detail": null,
           "evidence": null,
-          "ok": false
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
         }
       },
       "template": "supply-chain"
@@ -263,8 +287,11 @@
         },
         "live": {
           "accepted_at": null,
+          "detail": null,
           "evidence": null,
-          "ok": false
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
         }
       },
       "template": "supply-chain"
@@ -292,8 +319,11 @@
         },
         "live": {
           "accepted_at": null,
+          "detail": null,
           "evidence": null,
-          "ok": false
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
         }
       },
       "template": "supply-chain"
@@ -323,8 +353,11 @@
         },
         "live": {
           "accepted_at": null,
+          "detail": null,
           "evidence": null,
-          "ok": false
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
         }
       },
       "template": "supply-chain"

@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -156,7 +157,41 @@ def live_records() -> dict[str, dict]:
     if not ACCEPTANCE_PATH.is_file():
         return {}
     data = _load(ACCEPTANCE_PATH)
-    return data.get("accepted", {}) if isinstance(data, dict) else {}
+    if not isinstance(data, dict):
+        return {}
+    records = data.get("records")
+    if isinstance(records, list):
+        out: dict[str, dict] = {}
+        for rec in records:
+            if isinstance(rec, dict) and str(rec.get("provider") or "").strip():
+                out[str(rec["provider"])] = rec
+        return out
+    return data.get("accepted", {})
+
+
+#: live 记录必填字段（缺一即判无效，不按「有记录就算接通」）。
+LIVE_REQUIRED = ("provider", "action", "instance_ref", "evidence",
+                 "accepted_by", "accepted_at", "revalidate_by", "result")
+
+
+def live_state(rec: dict | None) -> tuple[str, str | None]:
+    """返回 (state, detail)：unmeasured | invalid | failed | expired | valid。"""
+    if rec is None:
+        return "unmeasured", None
+    missing = [k for k in LIVE_REQUIRED if not str(rec.get(k) or "").strip()]
+    if missing:
+        return "invalid", f"缺字段 {missing}"
+    if str(rec.get("result")) != "accepted":
+        return "failed", f"result={rec.get('result')}"
+    if not _evidence_exists(str(rec.get("evidence") or "")):
+        return "invalid", f"证据不存在：{rec.get('evidence')!r}"
+    try:
+        due = date.fromisoformat(str(rec.get("revalidate_by")))
+    except ValueError:
+        return "invalid", f"revalidate_by 非日期：{rec.get('revalidate_by')!r}"
+    if due < date.today():
+        return "expired", f"复核到期 {due.isoformat()}"
+    return "valid", None
 
 
 def _evidence_exists(rel: str) -> bool:
@@ -224,20 +259,16 @@ def derive() -> dict:
         cat_ok = provider in catalog and not b["provider_role"]
         tests_n = int((facts.get(provider) or {}).get("executor_tests") or 0)
         rec = live.get(provider)
-        live_ok = False
-        live_evidence = None
-        if rec:
-            live_evidence = rec.get("evidence")
-            if not _evidence_exists(live_evidence or ""):
-                problems.append(
-                    f"live 记录缺证据：provider={provider} evidence={live_evidence!r} 不存在"
-                )
-            elif not cat_ok:
-                problems.append(f"live 记录存在但目录无 provider：{provider}")
-            elif tests_n == 0:
-                problems.append(f"live 记录存在但执行器无测试：{provider}")
-            else:
-                live_ok = True
+        lstate, ldetail = live_state(rec)
+        live_ok = lstate == "valid"
+        live_evidence = rec.get("evidence") if rec else None
+        if lstate in ("invalid", "failed", "expired"):
+            problems.append(f"live 记录不可用：provider={provider} state={lstate}"
+                            + (f"（{ldetail}）" if ldetail else ""))
+        if live_ok and not cat_ok:
+            problems.append(f"live 记录存在但目录无 provider：{provider}")
+        if live_ok and tests_n == 0:
+            problems.append(f"live 记录存在但执行器无测试：{provider}")
 
         states = {
             "catalog": {
@@ -252,8 +283,11 @@ def derive() -> dict:
             },
             "live": {
                 "ok": live_ok,
+                "state": lstate,
+                "detail": ldetail,
                 "evidence": live_evidence if live_ok else None,
                 "accepted_at": rec.get("accepted_at") if rec else None,
+                "revalidate_by": rec.get("revalidate_by") if rec else None,
             },
         }
         missing = [k for k, v in states.items() if not v["ok"]]
@@ -270,6 +304,11 @@ def derive() -> dict:
                 "missing": missing,
             }
         )
+
+    # live 记录必须指向模板真实引用的 provider（否则是台账里的孤儿）
+    bound = {item["provider"] for item in integrations}
+    for provider in sorted(set(live) - bound):
+        problems.append(f"live 记录存在但模板未引用该 provider：{provider}")
 
     # 角色绑定：候选集来自目录实测；空集必须显式阻断安装
     roles: dict[str, dict] = {}

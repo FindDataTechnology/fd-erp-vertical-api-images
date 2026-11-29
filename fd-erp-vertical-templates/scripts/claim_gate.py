@@ -34,6 +34,7 @@ import json
 import re
 import sys
 from collections import Counter
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -493,6 +494,12 @@ def _check_coverage_matrix(claims: dict[str, Any], matrix_path: Path
     return out
 
 
+#: 发布面清单：缺任一面即红（面被删掉不能靠「没人引用」静默消失）。
+REQUIRED_SURFACES = ("erp-site.domain", "official-web.erp-docs-path",
+                     "gateway.rollout", "registry.snapshot",
+                     "market.connector-packs")
+
+
 def _v(code: str, claim: dict[str, Any], message: str) -> dict[str, Any]:
     return {"code": code, "severity": "error", "claim": claim.get("id"),
             "capability": claim.get("capability"), "message": message}
@@ -503,6 +510,30 @@ def _check_release(claims: dict[str, Any], record: dict[str, Any]
     out: list[dict[str, Any]] = []
     packs = record.get("packs") or {}
     surfaces = record.get("surfaces") or {}
+    for key in REQUIRED_SURFACES:
+        if key not in surfaces:
+            out.append({"code": "SURFACE_MISSING", "severity": "error",
+                        "surface": key,
+                        "message": f"发布记录缺必需的面 {key}——面被删掉不等于没发生"})
+    # 发布面新鲜度：live=true 必须有测量时刻；复核到期后必须重测。
+    for key, surface in surfaces.items():
+        if key == "note" or not isinstance(surface, dict):
+            continue
+        if surface.get("live") is True:
+            if not str(surface.get("measured_at") or "").strip():
+                out.append({"code": "SURFACE_UNMEASURED", "severity": "error",
+                            "surface": key,
+                            "message": f"发布面 {key} 标 live 但没有 measured_at"})
+            due = str(surface.get("revalidate_by") or "").strip()
+            try:
+                if due and date.fromisoformat(due) < date.today():
+                    out.append({"code": "SURFACE_STALE", "severity": "error",
+                                "surface": key,
+                                "message": f"发布面 {key} 复核已到期（{due}）——重测后再声称 live"})
+            except ValueError:
+                out.append({"code": "SURFACE_STALE", "severity": "error",
+                            "surface": key,
+                            "message": f"发布面 {key} 的 revalidate_by 不是日期：{due!r}"})
     for claim in claims["claims"]:
         for item in claim["evidence"]:
             if item["kind"] == "release":
@@ -785,10 +816,14 @@ def render_release_status(claims: dict[str, Any], record: dict[str, Any],
                          f"（packId `{entry.get('pack_id')}`，{entry.get('published_at')}）")
         else:
             lines.append(f"- `{key}`：未上架（publish-ready 源清单）")
-    for key in ("official-web.deploy", "gateway.rollout", "registry.snapshot"):
+    for key in sorted(k for k in surfaces if k != "note"):
         surface = surfaces.get(key) or {}
-        state = "已 live" if surface.get("live") else "未上线（挂账）"
-        lines.append(f"- `{key}`：{state}——{surface.get('evidence') or '发布记录无该面条目'}")
+        live = surface.get("live")
+        state = ("已 live" if live is True else
+                 "未上线" if live is False else "未测")
+        measured = surface.get("measured_at") or "无测量时刻"
+        measure = surface.get("measure") or surface.get("evidence") or "发布记录无该面条目"
+        lines.append(f"- `{key}`：{state}——{measure}（测量：{measured}）")
     if gaps:
         open_gaps = [g for g in gaps.get("gaps") or [] if g.get("status") == "open"]
         for gap in open_gaps:

@@ -68,6 +68,12 @@ GATES: tuple[Gate, ...] = (
          "catalog / executor_tests / live 与派生文件一致"),
     Gate("对外声明", ("scripts/claim_gate.py", "check"),
          "能力声明不得越界（对方线，只读调用）"),
+    # 501 归属：每条如实 501 恰好一个依赖包，依赖解除仍 501 / 包陈旧 / 未归属三种都判红。
+    # 兄弟仓不在场时脚本自己返回 2（SKIP），CI 单仓 checkout 由 _available 登记为不可用。
+    Gate("501 归属", ("../fd-erp/tools/check_blocked_endpoints.py",),
+         "每条 501 一个归属；依赖已解除仍 501 即红"),
+    Gate("手写计数", ("../fd-erp/tools/check_hardcoded_counts.py",),
+         "对外材料里的路由/工具/模板计数必须派生"),
     # 本仓全套测试。上面是「单点门」；门级断言大量写在 tests/ 里（骨架契约审计、
     # 人工门记录、快照一致、售前对齐、扩量规划…）。只跑其中两个文件等于
     # 「声称全部通过，实际七个门没跑」——本脚本自己踩过这个坑。
@@ -103,6 +109,12 @@ def _available(gate: "Gate") -> bool:
 
 def main(argv: list[str] | None = None) -> int:
     only = set((argv or [])[1:])
+    # 覆盖闸：这两道门被摘掉时不能静默消失（题面说的「摘掉闸时覆盖闸判红」）。
+    required = {"501 归属", "手写计数", "对外声明", "对接三态"}
+    present = {g.name for g in GATES}
+    if not only and required - present:
+        print(f"FAIL: 标准检查链缺少必需门：{', '.join(sorted(required - present))}")
+        return 1
     rows: list[tuple[str, bool, str]] = []
     skipped: list[str] = []
     for gate in GATES:

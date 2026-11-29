@@ -121,8 +121,9 @@
    "id": "aftersale-disposition-lane-missing",
    "capability": "售后处置面（运营侧：接单/审核/退货入库/换货出库，推进 accepted→processing→completed/rejected）",
    "responsible_repo": "fd-erp-vertical-api",
-   "blocking": "客户侧申请车道已实现（POST/GET/GET 三条 UE 端点），但仓库内没有任何处置写入点：状态只能停在 submitted。契约 §6 要求详情返回处置进度，本期只能如实回「已受理，等待商家处置」",
-   "status": "open",
+   "blocking": "已解除：运营侧处置路由（/se/aftersale-requests/*）与状态机已实现；完成态绑定已确认的库存单据，数量事实经库存作业车道产生；处置审计写 `aftersale.disposition_recorded`（requires_posting=false）。",
+   "status": "resolved",
+   "resolved_at": "2026-11-29",
    "detect": {
     "kind": "event_type_producer",
     "event_type": "aftersale.disposition_recorded",
@@ -132,10 +133,11 @@
      "fleet-packs"
     ]
    },
-   "fix": "单独立单实现售后处置面：运营侧页面集 + 权限点（aftersale.disposition）＋ 处置结果回写编排档，退货入库届时再决定是否登记 goods_returned 事实类型（需要批次/库位与过账口径）",
+   "fix": "已解除。运营侧处置走 SE 页集 grant `aftersale.disposition.read/write`；客户侧详情只回真实节点。退货入库/换货出库仍须在仓管作业过确认门后才可完成售后。",
    "evidence": [
-    "fd-erp-vertical-templates/templates/supply-chain/pagesets/ue-commerce/api-contract.md §6（要求处置进度）",
-    "fd-erp-vertical-templates/fd_erp_vertical_templates/orchestration.py#AfterSalesOrchestrator（只有 requested 一个事件）"
+    "fd-erp-vertical-templates/fd_erp_vertical_templates/orchestration.py#AfterSalesOrchestrator._dispose",
+    "fd-erp-vertical-api/fd_erp_vertical_api/faces.py#se_aftersale_complete",
+    "fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0023_aftersale_disposition_event.sql"
    ]
   }
  ]

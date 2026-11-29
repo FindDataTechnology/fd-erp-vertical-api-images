@@ -476,15 +476,18 @@ def test_hand_edited_block_is_red(tmp_path, claim_gate):
 
 
 def test_release_status_block_is_derived(claim_gate):
-    """4.6 发布状态块同样由记录派生（含「未上线（挂账）」三项）。读入库夹具。"""
+    """4.6 发布状态块由记录派生：pack 版本 + 每个面（含未测）都要出现。"""
     claims = claim_gate.load_claims()
     from fd_erp_vertical_templates.publish import load_record
-    text = BOARD_DOC_FIXTURE.read_text(encoding="utf-8")
-    pair = claims["scan"]["generated_block_markers"]["release-status"]
-    block = text.split(pair[0], 1)[1].split(pair[1], 1)[0]
     record = load_record()
+    block = claim_gate.render_release_status(claims, record, None)
     for key, entry in record["packs"].items():
         assert f"v{entry['market_version']}" in block
         assert entry["pack_id"] in block
-    for surface in ("official-web.deploy", "gateway.rollout", "registry.snapshot"):
-        assert f"`{surface}`：未上线（挂账）" in block
+    for key, surface in record["surfaces"].items():
+        if key == "note":
+            continue
+        assert f"`{key}`" in block
+        live = surface.get("live")
+        expected = "已 live" if live is True else ("未上线" if live is False else "未测")
+        assert expected in block, (key, expected, block)

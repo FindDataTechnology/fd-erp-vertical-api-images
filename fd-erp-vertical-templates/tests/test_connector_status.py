@@ -9,12 +9,22 @@ from __future__ import annotations
 
 import importlib.util
 import json
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 MODULE_PATH = REPO / "scripts" / "build_connector_status.py"
+
+
+def _live_record(evidence: str) -> dict:
+    """一条形状完整的 live 验收记录（revalidate 未到期）。"""
+    return {"provider": "wechatpay", "action": "download_bill",
+            "instance_ref": "demo-merchant", "evidence": evidence,
+            "accepted_by": "ops", "accepted_at": "2026-11-29",
+            "revalidate_by": (date.today() + timedelta(days=90)).isoformat(),
+            "result": "accepted"}
 
 
 @pytest.fixture(scope="module")
@@ -67,16 +77,17 @@ def test_role_binding_has_no_catalog_candidate_and_blocks_install(derived, role)
 
 
 def test_live_claim_without_evidence_is_rejected(mod, tmp_path, monkeypatch):
-    """Live 只能由带证据的验收记录成立：写 live 但不给证据 → 派生失败。"""
+    """Live 只能由带证据的验收记录成立：缺必填字段 → 派生成 invalid。"""
     fake = tmp_path / "acceptance.json"
     fake.write_text(
-        json.dumps({"accepted": {"wechatpay": {"accepted_at": "2026-11-10", "evidence": ""}}}),
+        json.dumps({"records": [{"provider": "wechatpay",
+                                 "accepted_at": "2026-11-10", "evidence": ""}]}),
         encoding="utf-8",
     )
     monkeypatch.setattr(mod, "ACCEPTANCE_PATH", fake)
     d = mod.derive()
     problems = " ".join(d["verdict"]["problems"])
-    assert "live 记录缺证据" in problems
+    assert "state=invalid" in problems
     assert _find(d, "wechatpay")["state"] == "not_connected"
 
 
@@ -84,31 +95,20 @@ def test_live_claim_with_missing_evidence_file_is_rejected(mod, tmp_path, monkey
     """声称 live 但证据文件不存在 → 派生失败。"""
     fake = tmp_path / "acceptance.json"
     fake.write_text(
-        json.dumps(
-            {"accepted": {"wechatpay": {"accepted_at": "2026-11-10", "evidence": "no/such/file.txt"}}}
-        ),
+        json.dumps({"records": [_live_record("no/such/file.txt")]}),
         encoding="utf-8",
     )
     monkeypatch.setattr(mod, "ACCEPTANCE_PATH", fake)
     d = mod.derive()
-    assert any("不存在" in p for p in d["verdict"]["problems"])
+    assert any("证据不存在" in p for p in d["verdict"]["problems"])
 
 
 def test_live_claim_with_real_evidence_marks_connected(mod, tmp_path, monkeypatch):
     """三态齐备（目录 + 测试 + 带证据的 live）才允许 connected。"""
-    evidence = MODULE_PATH  # 用真实存在的文件充当证据
+    evidence = str(MODULE_PATH.relative_to(REPO.parent))
     fake = tmp_path / "acceptance.json"
     fake.write_text(
-        json.dumps(
-            {
-                "accepted": {
-                    "wechatpay": {
-                        "accepted_at": "2026-11-10",
-                        "evidence": str(evidence.relative_to(REPO.parent)),
-                    }
-                }
-            }
-        ),
+        json.dumps({"records": [_live_record(evidence)]}),
         encoding="utf-8",
     )
     monkeypatch.setattr(mod, "ACCEPTANCE_PATH", fake)

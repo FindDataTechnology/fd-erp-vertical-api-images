@@ -1011,6 +1011,25 @@ _AFTERSALE_NOTES = {
     "rejected": "已驳回（见驳回原因）",
 }
 
+#: 处置状态机（add-erp-aftersale-disposition）：终态不再迁移。
+AFTERSALE_TRANSITIONS: dict[str, tuple[str, ...]] = {
+    "submitted": ("accepted", "rejected"),
+    "accepted": ("processing", "rejected"),
+    "processing": ("completed", "rejected"),
+}
+
+#: 处置动作 → 目标状态。complete 需绑定已确认的库存单据（见 complete()）。
+AFTERSALE_ACTIONS: dict[str, str] = {
+    "accept": "accepted",
+    "processing": "processing",
+    "complete": "completed",
+    "reject": "rejected",
+}
+
+#: 售后类型 → 处置完成所需的库存单据类型（退货入库 / 换货补发出库）。
+_AFTERSALE_SETTLE_KIND = {"return": "receipt", "exchange": "issue",
+                          "supplement": "issue"}
+
 
 class AfterSalesOrchestrator:
     """售后申请受理与进度查询（客户侧）。
@@ -1022,10 +1041,15 @@ class AfterSalesOrchestrator:
 
     def __init__(self, tenant_id: str, data_dir: str | Path,
                  master: MasterData, orders: "OrderOrchestrator | None" = None, *,
-                 requested_by_default: str = "ue"):
+                 requested_by_default: str = "ue", kernel: Any = None,
+                 inventory: Any = None):
         self._tenant = tenant_id
         self._master = master
         self._orders = orders
+        #: 处置审计事实写事件层（requires_posting=false）；None 时如实跳过，不伪造。
+        self._kernel = kernel
+        #: 处置完成前核库存单据是否已过确认门；None 时完成态如实拒绝。
+        self._inventory = inventory
         self._log = EventLog(Path(data_dir) / f"orchestration-{tenant_id}.jsonl")
         self._default_by = requested_by_default
 
@@ -1132,22 +1156,169 @@ class AfterSalesOrchestrator:
                 "submitted_at": submitted_at,
                 "next_action": "等待商家处置面推进（accepted→processing→completed）"}
 
+    # ---- 处置面（add-erp-aftersale-disposition）----
+    #
+    # 申请是流程记录；处置是对同一条流程的**追加**记录。状态由记录折叠得出，
+    # 不维护可变 status 列——否则会出现「状态列与记录不一致」的第二种真相。
+    # 审计事实另写事件层（requires_posting=false），但不是状态真源。
+
+    def _request_ev(self, ref: str) -> dict[str, Any]:
+        hit = next((e for e in self._events()
+                    if e.get("record") == "aftersale" and e.get("ref") == ref), None)
+        if hit is None:
+            raise TemplateError("NOT_FOUND", f"售后申请不存在：{ref}")
+        return hit
+
+    def _dispositions(self, ref: str) -> list[dict[str, Any]]:
+        return [e for e in self._events()
+                if e.get("record") == "aftersale_disposition"
+                and e.get("ref") == ref]
+
+    def owner_of(self, ref: str) -> str:
+        """申请归属客户（运营侧越权核对用；不向客户侧泄露他人单号）。"""
+        return str((self._request_ev(ref).get("payload") or {}).get("customer_id") or "")
+
+    def _status_of(self, ref: str) -> str:
+        self._request_ev(ref)
+        rows = self._dispositions(ref)
+        return str(rows[-1].get("status")) if rows else "submitted"
+
+    def _dispose(self, ref: str, action: str, *, by: str,
+                 reason: str | None = None,
+                 inventory_ref: str | None = None) -> dict[str, Any]:
+        target = AFTERSALE_ACTIONS[action]
+        req = self._request_ev(ref)
+        current = self._status_of(ref)
+        existing = next((d for d in self._dispositions(ref)
+                         if d.get("event") == action), None)
+        if existing is not None:  # 同动作重放：幂等返回首次结果
+            return {**self._view(req), "duplicate": True,
+                    "disposition": self._disposition_view(existing)}
+        if target not in AFTERSALE_TRANSITIONS.get(current, ()):
+            raise TemplateError(
+                "WORKFLOW_STATE",
+                f"售后申请 {ref} 当前为 {current}，不能推进到 {target}；"
+                f"允许的下一步：{'/'.join(AFTERSALE_TRANSITIONS.get(current, ())) or '无（终态）'}",
+                detail={"ref": ref, "status": current, "action": action,
+                        "allowed": list(AFTERSALE_TRANSITIONS.get(current, ()))})
+        note = str(reason or "").strip() or None
+        if action == "reject" and not note:
+            raise TemplateError("INVALID_ARGUMENT",
+                                "驳回必须给理由（reason）——这是后续追溯的唯一依据")
+        if action == "complete":
+            if not str(inventory_ref or "").strip():
+                raise TemplateError(
+                    "INVALID_ARGUMENT",
+                    "完成处置必须给出已确认的库存单据（inventory_ref）；"
+                    "未确认的数量事实不能算完成")
+            inventory_ref = str(inventory_ref).strip()
+            self._assert_settled(req, inventory_ref)
+        at = datetime.now(timezone.utc).isoformat()
+        payload = {"action": action, "status": target, "by": str(by),
+                   "at": at, "reason": note, "inventory_ref": inventory_ref}
+        audit: dict[str, Any]
+        if self._kernel is None:
+            audit = {"skipped": "no_kernel"}
+        else:
+            out = self._kernel.ingest_event(
+                "aftersale.disposition_recorded",
+                f"aftersale:{ref}:{action}", at, payload, source_ref=ref)
+            audit = {"event_id": out.get("id"), "status": out.get("status"),
+                     "duplicate": bool(out.get("duplicate"))}
+        self._append({"record": "aftersale_disposition", "ref": ref,
+                      "event": action, "status": target, "payload": payload,
+                      "disposed_by": str(by),
+                      "note": note or _AFTERSALE_NOTES.get(target)})
+        return {**self._view(req), "duplicate": False,
+                "disposition": payload, "audit": audit}
+
+    def _assert_settled(self, req: dict[str, Any], inventory_ref: str) -> None:
+        if self._inventory is None:
+            raise TemplateError("NOT_WIRED",
+                                "售后处置未接到库存作业车道：无法核对入库/出库确认态")
+        kind = _AFTERSALE_SETTLE_KIND[str((req.get("payload") or {}).get("kind"))]
+        doc = self._inventory.document(inventory_ref)
+        if str(doc.get("kind")) != kind:
+            raise TemplateError(
+                "INVALID_ARGUMENT",
+                f"库存单据类型不符：{inventory_ref} 是 {doc.get('kind')}，"
+                f"该售后类型需要 {kind}")
+        if str(doc.get("status")) != "confirmed":
+            raise TemplateError(
+                "WORKFLOW_STATE",
+                f"库存单据尚未确认（{inventory_ref} 当前 {doc.get('status')}）："
+                "先过确认门，处置才能完成",
+                detail={"inventory_ref": inventory_ref,
+                        "status": doc.get("status"), "required": "confirmed"})
+
+    def accept(self, ref: str, *, by: str = "ops",
+               note: str | None = None) -> dict[str, Any]:
+        return self._dispose(ref, "accept", by=by, reason=note)
+
+    def start_processing(self, ref: str, *, by: str = "ops",
+                         note: str | None = None) -> dict[str, Any]:
+        return self._dispose(ref, "processing", by=by, reason=note)
+
+    def complete(self, ref: str, inventory_ref: str, *, by: str = "ops",
+                 note: str | None = None) -> dict[str, Any]:
+        return self._dispose(ref, "complete", by=by, reason=note,
+                             inventory_ref=inventory_ref)
+
+    def reject(self, ref: str, reason: str, *, by: str = "ops") -> dict[str, Any]:
+        return self._dispose(ref, "reject", by=by, reason=reason)
+
+    def _disposition_view(self, ev: dict[str, Any]) -> dict[str, Any]:
+        payload = dict(ev.get("payload") or {})
+        return {"action": ev.get("event"), "status": ev.get("status"),
+                "at": payload.get("at"), "by": payload.get("by"),
+                "reason": payload.get("reason"),
+                "inventory_ref": payload.get("inventory_ref"),
+                "note": _AFTERSALE_NOTES.get(str(ev.get("status")))}
+
+    def dispositions(self, ref: str) -> dict[str, Any]:
+        """运营侧读面：一条申请的全部处置记录（按追加顺序）。"""
+        self._request_ev(ref)
+        rows = [self._disposition_view(e) for e in self._dispositions(ref)]
+        return {"ref": ref, "status": self._status_of(ref), "rows": rows}
+
+    def aftersale_queue(self, *, status: str | None = None,
+                        offset: int = 0, limit: int = 50) -> dict[str, Any]:
+        """运营侧队列：跨客户，按提交时刻倒序；状态读折叠后的当前值。"""
+        rows: list[dict[str, Any]] = []
+        for ev in self._events():
+            if ev.get("record") != "aftersale":
+                continue
+            view = self._view(ev)
+            if status and view["status"] != status:
+                continue
+            view["customerId"] = (ev.get("payload") or {}).get("customer_id")
+            rows.append(view)
+        rows.sort(key=lambda r: str(r.get("submitted_at") or ""), reverse=True)
+        page = rows[offset: offset + limit]
+        return {"rows": page, "total": len(rows), "offset": offset,
+                "limit": limit, "returned": len(page)}
+
     # ---- 读面 ----
 
     def _view(self, ev: dict[str, Any]) -> dict[str, Any]:
         payload = dict(ev.get("payload") or {})
         ref = ev.get("ref")
-        status = ev.get("status") or "submitted"
+        status = self._status_of(str(ref))
         lines = [dict(x) for x in payload.get("lines") or []]
         for ln in lines:
             ln["applied_total"] = _fmt(self._applied_total(
                 payload.get("order_ref"), ln.get("product")))
+        disp = self._dispositions(str(ref))
+        last = (disp[-1].get("payload") or {}) if disp else {}
         return {"requestId": ref, "orderId": payload.get("order_ref"),
                 "kind": payload.get("kind"), "lines": lines,
                 "evidence": payload.get("evidence") or [],
                 "status": status,
                 "status_note": _AFTERSALE_NOTES.get(status, status),
-                "submitted_at": payload.get("submitted_at")}
+                "submitted_at": payload.get("submitted_at"),
+                "reject_reason": last.get("reason") if status == "rejected" else None,
+                "settlement_ref": last.get("inventory_ref"),
+                "disposed_by": last.get("by")}
 
     def _applied_total(self, order_ref: str | None, product: str | None) -> Decimal:
         """该订单-商品的历史累计申请量（含本次；不含已驳回）。"""
@@ -1176,14 +1347,15 @@ class AfterSalesOrchestrator:
             payload = ev.get("payload") or {}
             if payload.get("customer_id") != customer_id:
                 continue
-            if status and ev.get("status") != status:
+            view = self._view(ev)
+            if status and view["status"] != status:
                 continue
             day = str(payload.get("submitted_day") or "")
             if date_from and day < date_from:
                 continue
             if date_to and day > date_to:
                 continue
-            rows.append(self._view(ev))
+            rows.append(view)
         rows.sort(key=lambda r: str(r.get("submitted_at") or ""), reverse=True)
         page = rows[offset: offset + limit]
         return {"rows": page, "total": len(rows), "offset": offset,
@@ -1196,11 +1368,19 @@ class AfterSalesOrchestrator:
         if hit is None or (hit.get("payload") or {}).get("customer_id") != customer_id:
             raise TemplateError("NOT_FOUND", f"售后申请不存在：{ref}")
         view = self._view(hit)
-        view["timeline"] = [{"status": hit.get("status"),
+        view["timeline"] = [{"status": "submitted",
                              "at": (hit.get("payload") or {}).get("submitted_at"),
-                             "note": _AFTERSALE_NOTES.get(
-                                 str(hit.get("status")), str(hit.get("status")))}]
-        view["next_action"] = "等待商家处置面推进（accepted→processing→completed）"
+                             "note": _AFTERSALE_NOTES["submitted"]}]
+        for ev in self._dispositions(ref):
+            item = self._disposition_view(ev)
+            view["timeline"].append(item)
+        status = view["status"]
+        if status == "rejected":
+            view["next_action"] = f"已驳回：{view.get('reject_reason') or '见驳回原因'}"
+        elif status == "completed":
+            view["next_action"] = "处置完成"
+        else:
+            view["next_action"] = "等待商家处置面推进（accepted→processing→completed）"
         return view
 
 

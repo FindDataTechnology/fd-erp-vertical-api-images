@@ -367,7 +367,7 @@
       "surface": "sp"
     },
     {
-      "classification": "模式复用",
+      "classification": "直接命中",
       "domain": "发票上传",
       "evidence": [
         {
@@ -384,7 +384,6 @@
         }
       ],
       "id": "FP-27A1358226",
-      "note": "端点 501 占位（契约在、实现未就绪）：GET /erp/supply-chain/v1/sp/invoices、POST /erp/supply-chain/v1/sp/invoices",
       "row_status": "覆盖",
       "subdomain": "sp-invoice-upload",
       "surface": "sp"

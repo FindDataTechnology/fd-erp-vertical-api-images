@@ -3,21 +3,40 @@
  "note": "发布状态唯一出处（design D4）。pack 内三处注记（顶层 notes / i18n.en.notes / _casting.note）由 `publish-notes` 从本文件派生，校验器逐处比对。市场版本与 packId 的实测出处见 evidence：兄弟仓 fleet-packs/README.md 的机器台账是 cast 脚本与漂移哨共用的那张表；`publish_gate` 逐包对拍。未上架的包也必须显式写 published=false（不许用缺省值冒充）。",
  "updated_at": "2026-11-24",
  "surfaces": {
-  "note": "发布面（非 pack 类）：官网 deploy / 网关 rollout / registry 写入的 live 状态只能写在这里，且必须带证据。claims 里 assert_live 指向本段——宣称已 live 而这里为空或 live=false 即判红（task 4.5）。",
-  "official-web.deploy": {
+  "note": "发布面按面记录（change: harden-erp-delivery-evidence）：live=true/false/null（null=未测），每面必须带 evidence 与 measured_at；claims 里 asserts_live 指向本段——宣称已 live 而对应面未 live 即判红。不同面可以一活一死，不得用一个布尔压平。",
+  "erp-site.domain": {
+   "live": true,
+   "measured_at": "2026-11-29T13:55:31Z",
+   "revalidate_by": "2027-02-27",
+   "measure": "GET https://erp.finddatatech.cloud/ → 200, first 65536 bytes",
+   "evidence": "2026-11-29 实测 200/68864 bytes；站点内容由 gen_erp_docs.py 生成并部署到独立域名"
+  },
+  "official-web.erp-docs-path": {
    "live": false,
-   "evidence": "本地内容完整性 gate 通过（0 hits）；site deploy 需真实凭据，未执行"
+   "measured_at": "2026-11-29T13:55:31Z",
+   "revalidate_by": "2027-02-27",
+   "measure": "GET https://www.finddatatech.cloud/erp-docs/ → 403",
+   "evidence": "2026-11-29 实测非 2xx（404/403），官网路径未挂载；独立域名已 live——两面分别记录"
   },
   "gateway.rollout": {
-   "live": false,
-   "evidence": "无集群变更记录"
+   "live": null,
+   "measured_at": null,
+   "revalidate_by": null,
+   "measure": "未测量",
+   "evidence": "无集群变更记录；未测，不以 false 冒充已测未上线"
   },
   "registry.snapshot": {
-   "live": false,
-   "evidence": "未写入 registry"
+   "live": null,
+   "measured_at": null,
+   "revalidate_by": null,
+   "measure": "未测量",
+   "evidence": "未写入 registry；未测，不以 false 冒充已测未上线"
   },
   "market.connector-packs": {
    "live": true,
+   "measured_at": "2026-11-24T00:00:00Z",
+   "revalidate_by": "2027-02-22",
+   "measure": "packs 段逐包记录与市场版本核对",
    "evidence": "packs 段逐包记录 + 兄弟仓 fleet-packs/README.md 机器台账"
   }
  },

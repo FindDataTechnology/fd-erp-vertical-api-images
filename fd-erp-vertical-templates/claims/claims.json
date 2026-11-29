@@ -464,12 +464,12 @@
     "官网已 deploy",
     "官网已上线"
    ],
-   "reason": "官网 ERP 落地页为可发布工件 + 本地校验证据；site deploy 需真实凭据，属独立发布步骤",
-   "asserts_live": "official-web.deploy",
+   "reason": "官网路径 /erp-docs/ 实测 404，未挂载；独立域名 erp.finddatatech.cloud 已 live，但本 claim 只约束官网路径，不以任一面冒充另一面",
+   "asserts_live": "official-web.erp-docs-path",
    "evidence": [
     {
      "kind": "surface",
-     "ref": "official-web.deploy"
+     "ref": "official-web.erp-docs-path"
     }
    ],
    "targets": [
@@ -683,6 +683,33 @@
      "kind": "code",
      "ref": "fd-erp-vertical-api/fd_erp_vertical_api/pagesets.py",
      "contains": "supply-chain.wh"
+    }
+   ],
+   "targets": [
+    "board-doc"
+   ]
+  },
+  {
+   "id": "sales.aftersale-disposition",
+   "capability": "售后处置：运营侧接单/审核/完成/驳回，状态只由处置方推进；完成态绑定已确认的库存单据，退货入库/换货出库经库存作业车道产生数量事实；申请与处置动作不直接产生分录",
+   "status": "delivered",
+   "patterns": [
+    "售后处置",
+    "售后进度"
+   ],
+   "evidence": [
+    {
+     "kind": "code",
+     "ref": "fd-erp-vertical-templates/fd_erp_vertical_templates/orchestration.py",
+     "contains": "def _dispose"
+    },
+    {
+     "kind": "endpoint",
+     "ref": "POST /erp/supply-chain/v1/se/aftersale-requests/{requestId}/complete"
+    },
+    {
+     "kind": "test",
+     "ref": "test_complete_requires_confirmed_matching_inventory"
     }
    ],
    "targets": [
