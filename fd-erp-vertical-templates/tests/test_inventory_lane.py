@@ -104,6 +104,23 @@ def lane(tmp_path):
     return InventoryLane(TENANT, tmp_path / "data", _StubKernel())
 
 
+class _EnvelopeKernel(_StubKernel):
+    """MCP 工具面的形状：余额包在 {"data":[...]} 信封里。"""
+
+    def query_object_balance(self, object_type, object_key, dimension=None):
+        row = super().query_object_balance(object_type, object_key, dimension)
+        return {"data": [row], "completeness": {"state": "complete"}}
+
+
+def test_mcp_envelope_balance_is_unwrapped(tmp_path):
+    """生产 MCP 形态的余额是信封；只认顶层 quantity 会把有货读成 0。"""
+    k = _EnvelopeKernel({("P-1", WH, "L-1"): 5})
+    lane = InventoryLane(TENANT, tmp_path / "data", k)
+    out = lane.issue(ref="IO-1", warehouse=WH, occurred_at=DAY,
+                     lines=[{"product_code": "P-1", "qty": "5", "lot": "L-1"}])
+    assert out["status"] == "pending" and out["lineCount"] == 1
+
+
 def _by_stable(kernel):
     return {s: e for s, e in kernel.events.items()}
 

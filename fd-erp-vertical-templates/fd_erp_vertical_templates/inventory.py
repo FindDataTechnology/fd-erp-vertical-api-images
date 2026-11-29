@@ -416,6 +416,12 @@ class InventoryLane:
                                 f"读不到数量面余额，无法核对可用量：{sku}",
                                 detail={"sku": sku, "warehouse": warehouse,
                                         "lot": lot}) from exc
+        # 传输形态差异：同进程实现直接回余额 dict；MCP 工具面回
+        # `{"data": [余额], "completeness": ...}` 信封。只认前者会让生产
+        # 形态把「有 1 件」读成 0（2026-11-29 生产实测：出库单报可用 0）。
+        # 这里同时接受两种形状，以余额本身为准。
+        if isinstance(out.get("data"), list) and out["data"]:
+            out = out["data"][0]
         return _dec(out.get("quantity") if out.get("quantity") is not None else "0",
                     "可用数量")
 
