@@ -1,7 +1,7 @@
 {
-  "purpose": "fd-erp-vertical-api 出片快照源：Dockerfile 要求上下文同时含三个同级包目录",
+  "purpose": "fd-erp-vertical-api 出片快照源",
   "components": {
-    "fd-erp-vertical-api": "41f8edbcbd819e8c9b5c87a60823a1065c92fb89",
+    "fd-erp-vertical-api": "9e3c4ed76adf5ae39d4d51af87ecc895ab2a0bf7",
     "fd-erp-vertical-templates": "b9eea9e90c6c79bc9776c17378103f3987e76346",
     "fd-shop-directory": "cffbd8f5d0c47843148d629826938c7f0ceba224"
   },
