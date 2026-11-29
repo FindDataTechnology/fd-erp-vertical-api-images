@@ -40,7 +40,7 @@ N 个场景：无限画布、知识库问答、AI写作、智能客服、跨境�
 | AI写作 | 存在（VAAS brainstorm/文档创作 + 文本技能），**但不构成独立产品线** |
 | 无限画布 | **不存在**（仅 open-connector-mt 的 excalidraw 连接器目录项） |
 | 智能客服 | bot 通道（企微/飞书/Telegram/公众号）是**助手入口，不是客服产品** |
-| 跨境电商 | **外圈在产可演示**（11-04 上产）：数据源网（贸易统计/政策通报/物流港口/汇率）+ 行业看板三张（spec 在册，发布路径随 `publish-ecommerce-boards-and-supply` 补齐）+ 岗位包与值守舰队三支真跑验收；内圈（店铺经营/结算/库存）走商家授权连接器，**当前全部为「需一次接入」** ≠ 已接通：Shopify 有动作无真实读取记录 <!-- capability:shopify.orders=unmapped -->，国内平台需先有一次接入 <!-- capability:taobao.orders=unmapped -->，拼多多如实不提供 <!-- capability:pinduoduo.orders=unavailable -->；结算面待补 payout 动作 <!-- capability:shopify.settlements=unmapped -->——逐环节口径见 `docs/crossborder-supply-map.md` |
+| 跨境电商 | **外圈在产可演示**（11-04 上产）：数据源网（贸易统计/政策通报/物流港口/汇率）+ 行业看板三张（spec 在册，发布路径随 `publish-ecommerce-boards-and-supply` 补齐）+ 岗位包与值守舰队三支真跑验收；内圈（店铺经营/结算/库存）走商家授权连接器，**当前全部为「需一次接入」** ≠ 已接通：Shopify 有动作无真实读取记录 <!-- capability:shopify.orders=available -->，国内平台需先有一次接入 <!-- capability:taobao.orders=unmapped -->，拼多多如实不提供 <!-- capability:pinduoduo.orders=unavailable -->；结算面待补 payout 动作 <!-- capability:shopify.settlements=unavailable -->——逐环节口径见 `docs/crossborder-supply-map.md` |
 | AI面试官 | **不存在** |
 | 影视分镜师 | **不存在**（fd-text-core 是剧本分析，非影视分镜生成） |
 

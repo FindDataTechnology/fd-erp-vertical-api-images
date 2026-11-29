@@ -17,11 +17,13 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 from datetime import date
 from typing import Any
 
 from fastapi import FastAPI, Request, Response
 
+from fd_erp_vertical_templates.connectors.checkout import PayPalCheckout
 from fd_erp_vertical_templates.errors import TemplateError
 
 from .config import Settings
@@ -102,6 +104,22 @@ def register_storefront_face(app: FastAPI, settings: Settings,
             # 是给运维诊断用的（那边是认证态请求），公开面不适用。
             raise ApiError("NOT_FOUND", "店面不存在")
         return drivers
+
+    def _require_merchant(request: Request) -> None:
+        """商家动作授权（change: close-the-storefront-loop D1）。
+
+        判据是**进程级令牌**，不是路径里的租户标识——后者是公开的，任何访客都知道。
+        未配置令牌 ⇒ fail-closed 503（不回落到 `X-ERP-Tenant`，那正是被堵的洞）。
+        """
+        token = settings.merchant_token
+        if not token:
+            raise ApiError("MERCHANT_NOT_CONFIGURED",
+                           "本进程未配置商家令牌，商家动作不可用")
+        supplied = (request.headers.get("X-ERP-Merchant-Token") or "").strip()
+        if not supplied or not hmac.compare_digest(supplied, token):
+            raise ApiError("AUTH_REQUIRED",
+                           "商家动作需有效的商家令牌（X-ERP-Merchant-Token）",
+                           detail={"missing": "X-ERP-Merchant-Token"})
 
     def _retail_price(d: Drivers, code: str, day: str) -> dict[str, Any] | None:
         """零售取价：无可售零售价返回 None（调用方据此排除该商品）。"""
@@ -295,12 +313,11 @@ def register_storefront_face(app: FastAPI, settings: Settings,
                                   body: dict[str, Any], request: Request):
         """商家侧登记到账（首版：人工确认 + 凭据引用）。
 
-        **要商家身份**：这不是买家能做的动作。首版以 `X-ERP-Tenant` + 商家凭证头
-        挡住（网关 PAT 落地前的形态，与 SP/CP 面的演示身份同法）；买家侧永远不可达。
+        **要商家身份**（change: close-the-storefront-loop D1）：判据是进程级商家令牌
+        （`X-ERP-Merchant-Token` ↔ `ERP_MERCHANT_TOKEN`），不再是「头与路径参数相等」——
+        租户名就在公开路径里，那种判法等于没有鉴权。
         """
-        requested = request.headers.get("X-ERP-Tenant")
-        if not requested or requested != settings.tenant_id:
-            raise ApiError("AUTH_REQUIRED", "登记到账需商家身份")
+        _require_merchant(request)
         d = shop_context(tenant)
         try:
             out = d.orders.record_payment_received(
@@ -314,3 +331,182 @@ def register_storefront_face(app: FastAPI, settings: Settings,
         except TemplateError as exc:
             raise adapt_exception(exc) from exc
         return ok_shell(out)
+
+    # ---- 商家操作面（change: close-the-storefront-loop D2）----
+    # 命名空间 `/merchant/*` 刻意**不进 `SHOP_PATHS`**（匿名豁免清单）：这族路由
+    # 过全局租户头闸 + 商家令牌，两道都在。
+
+    @app.get("/shop/{tenant}/merchant/orders")
+    async def shop_merchant_orders(tenant: str, request: Request,
+                                   offset: int = 0, limit: int = 100):
+        """商家订单列表：只含本租户的零售预付单（跨店不可能——一进程一租户）。"""
+        _require_merchant(request)
+        d = shop_context(tenant)
+        events = d.orders._events()
+        paid = {e.get("order_ref") for e in events
+                if e.get("record") == "payment_received"
+                and e.get("status") == "accepted"}
+        latest: dict[str, dict[str, Any]] = {}
+        for ev in events:
+            payload = ev.get("payload") or {}
+            if ev.get("record") == "order" \
+                    and payload.get("settlement_mode") == "prepaid":
+                latest[ev["ref"]] = ev   # 后写覆盖：确认事件代替提案事件
+        handoffs = {(e.get("payload") or {}).get("order_ref")
+                    for e in events if e.get("record") == "fulfillment_handoff"}
+        rows = [{
+            "order_ref": ref,
+            "status": ev.get("status"),
+            "ordered_at": (ev.get("payload") or {}).get("day"),
+            "amount_total": (ev.get("payload") or {}).get("amount_total"),
+            "currency": (ev.get("payload") or {}).get("currency"),
+            "payment_state": "received" if ref in paid else "awaiting_payment",
+            "fulfillment_state": "handed_off" if ref in handoffs else "unfulfilled",
+        } for ref, ev in latest.items()]
+        rows.sort(key=lambda r: str(r.get("ordered_at") or ""), reverse=True)
+        return list_shell(rows, offset=offset, limit=limit)
+
+    @app.post("/shop/{tenant}/merchant/orders/{order_ref}/payment")
+    async def shop_merchant_record_payment(tenant: str, order_ref: str,
+                                           body: dict[str, Any],
+                                           request: Request):
+        """商家操作面里的到账登记（与 §2 的 payment 同语义，统一命名空间入口）。"""
+        return await shop_record_payment(tenant, order_ref, body, request)
+
+    @app.post("/shop/{tenant}/merchant/orders/{order_ref}/confirm")
+    async def shop_merchant_confirm(tenant: str, order_ref: str, request: Request,
+                                    body: dict[str, Any] | None = None):
+        """履约确认（确认即放货）：未到账 409；已确认重复调用返回首次结论。"""
+        _require_merchant(request)
+        d = shop_context(tenant)
+        try:
+            latest = d.orders._latest(order_ref)
+        except TemplateError as exc:
+            raise ApiError("NOT_FOUND", "订单不存在") from exc
+        payload = latest.get("payload") or {}
+        if latest.get("record") != "order" \
+                or payload.get("settlement_mode") != "prepaid":
+            raise ApiError("NOT_FOUND", "订单不存在")
+        if latest.get("status") == "confirmed":
+            handoff = next((e.get("ref") for e in d.orders._events()
+                            if e.get("record") == "fulfillment_handoff"
+                            and (e.get("payload") or {}).get("order_ref") == order_ref),
+                           None)
+            return ok_shell({"order_ref": order_ref, "status": "confirmed",
+                             "handoff_ref": handoff, "duplicate": True})
+        decided_by = str((body or {}).get("decidedBy") or "merchant")
+        try:
+            out = d.orders.confirm_order(latest["request_id"],
+                                         decided_by=decided_by)
+        except TemplateError as exc:
+            raise adapt_exception(exc) from exc
+        return ok_shell(out)
+
+    # ---- 付款指引（change: close-the-storefront-loop D4）----
+    # 投影租户清单的 `settlement`/`payee` 面向买家：收款去向本就该给买家看。
+    # 未声明 ⇒ 如实 NOT_WIRED（不造默认收款账户，也不假装可在线支付）。
+
+    @app.get("/shop/{tenant}/payment-instructions")
+    async def shop_payment_instructions(tenant: str, request: Request):
+        _rate_check(request.client.host if request.client else "unknown")
+        shop_context(tenant)
+        settlement = (settings.storefront_settlement or "").strip()
+        payee = (settings.storefront_payee or "").strip()
+        if not settlement or not payee:
+            raise ApiError("NOT_WIRED", "本店未声明收款方式，暂无法付款",
+                           detail={"missing": "settlement/payee"})
+        out: dict[str, Any] = {"settlement": settlement, "payee": payee,
+                               "note": "钱进商家自有账户；平台不经手资金"}
+        if settlement == "offline_transfer":
+            out["instructions"] = ("请向上述收款账户转账，转账备注填写订单号；"
+                                   "付款后凭订单号在店面查询到账状态。")
+        return ok_shell(out)
+
+    # 商家自有 PayPal（paypal.create_order / capture_order，经连接器运行时）：
+    # 钱进商家授权的 PayPal 账户，平台不经手资金。买家侧凭不透明单号发起——
+    # 与 GET /orders/{order_ref} 同一能力模型。未接商户号 = NOT_WIRED 如实 501，
+    # **不回落任何自建直连**（模板层 payment_direct_call_gate 守主机名）。
+    #: seam: 测试注入假运行时（真链路在无商户号时本就 NOT_WIRED，无法在线实测）
+    def _paypal_checkout():
+        return PayPalCheckout(connection=f"paypal-{settings.tenant_id}")
+
+    def _prepaid_order_payload(d: Drivers, order_ref: str) -> dict[str, Any]:
+        """预付单事实（跨店/B2B 一律 404，不泄露存在性——与订单查询同判据）。"""
+        try:
+            ev = d.orders._latest(order_ref)
+        except TemplateError as exc:
+            raise ApiError("NOT_FOUND", "订单不存在", detail={}) from exc
+        payload = ev.get("payload") or {}
+        if ev.get("record") != "order" or payload.get("settlement_mode") != "prepaid":
+            raise ApiError("NOT_FOUND", "订单不存在", detail={})
+        return payload
+
+    @app.post("/shop/{tenant}/orders/{order_ref}/payment/paypal")
+    async def shop_paypal_create(tenant: str, order_ref: str,
+                                 request: Request):
+        """为预付单创建 PayPal 订单（intent=CAPTURE），返回买家批准链接。
+
+        金额/币种取自订单事实——买家不能自报价。已到账的单拒绝重复发起。
+        """
+        _rate_check(request.client.host if request.client else "unknown")
+        d = shop_context(tenant)
+        payload = _prepaid_order_payload(d, order_ref)
+        if any(e.get("record") == "payment_received"
+               and e.get("order_ref") == order_ref and e.get("status") == "accepted"
+               for e in d.orders._events()):
+            raise ApiError("WORKFLOW_STATE", "订单已到账，无需再次发起收款")
+        try:
+            out = _paypal_checkout().create_order(
+                order_ref=order_ref,
+                amount=str(payload.get("amount_total") or ""),
+                currency=str(payload.get("currency") or settings.base_currency))
+        except TemplateError as exc:
+            raise adapt_exception(exc) from exc
+        return ok_shell({"order_ref": order_ref,
+                         "paypal_order_id": out["paypal_order_id"],
+                         "status": out["status"],
+                         "approve_url": out["approve_url"],
+                         "note": "钱进商家自有 PayPal 账户；买家批准后调 capture 完成收款"})
+
+    @app.post("/shop/{tenant}/orders/{order_ref}/payment/paypal/capture")
+    async def shop_paypal_capture(tenant: str, order_ref: str,
+                                  body: dict[str, Any], request: Request):
+        """捕获已批准的 PayPal 订单；捕获完成即登记到账事实（与人工登记同车道）。
+
+        幂等键 = PayPal capture id：同一笔捕获重复确认只落一条事实。
+        金额以 PayPal 实收为准回填到账（record_payment_received 自校验金额合法性）。
+        """
+        _rate_check(request.client.host if request.client else "unknown")
+        d = shop_context(tenant)
+        _prepaid_order_payload(d, order_ref)  # 越店/B2B 一律 404
+        paypal_order_id = str(body.get("paypalOrderId") or "").strip()
+        if not paypal_order_id:
+            raise ApiError("INVALID_ARGUMENT", "须提供批准后的 paypalOrderId",
+                           detail={"missing": "paypalOrderId"})
+        try:
+            cap = _paypal_checkout().capture_order(paypal_order_id=paypal_order_id)
+        except TemplateError as exc:
+            raise adapt_exception(exc) from exc
+        if not cap["completed"] or not cap.get("capture_id"):
+            raise ApiError("PAYMENT_NOT_CONFIRMED",
+                           f"PayPal 捕获未完成（status={cap['status']}）："
+                           "不登记到账、订单停留待付款",
+                           detail={"paypal_order_id": cap["paypal_order_id"],
+                                   "status": cap["status"]})
+        try:
+            rec = d.orders.record_payment_received(
+                order_ref,
+                amount=str(cap.get("amount") or ""),
+                currency=str(cap.get("currency") or settings.base_currency),
+                proof_ref=f"paypal:{cap['capture_id']}",
+                idempotency_key=f"paypal:{cap['capture_id']}",
+                recorded_by="paypal",
+            )
+        except TemplateError as exc:
+            raise adapt_exception(exc) from exc
+        return ok_shell({"order_ref": order_ref,
+                         "paypal_order_id": cap["paypal_order_id"],
+                         "capture_id": cap["capture_id"],
+                         "payment_ref": rec["payment_ref"],
+                         "duplicate": rec.get("duplicate", False),
+                         "payment_state": "received"})

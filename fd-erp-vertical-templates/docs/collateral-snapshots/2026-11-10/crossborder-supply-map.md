@@ -27,11 +27,11 @@
 
 | 环节 | 通道 | 状态 | 备注 |
 |---|---|---|---|
-| 店铺经营·跨境（订单） | Shopify 经 `shopify_admin` 读面 <!-- capability:shopify.orders=unmapped --> | **需一次接入** | provider 动作在目录，但无真实店读取记录（真店 POC 未开，现仅合成 fixture） |
+| 店铺经营·跨境（订单） | Shopify 经 `shopify_admin` 读面 <!-- capability:shopify.orders=available --> | **需一次接入** | provider 动作在目录，但无真实店读取记录（真店 POC 未开，现仅合成 fixture） |
 | 店铺经营·国内（订单） | 商家电商 ERP（旺店通/聚水潭类）<!-- capability:merchant_erp.orders=unmapped --> | **需一次接入** | 国内库存腿唯一来源，优先实现 |
 | 平台直连（淘宝/天猫/京东） | 淘宝 TOP、京东开放平台 <!-- capability:taobao.orders=unmapped --> | **需一次接入** | 连接器目录 1570 家 provider 内无这三家（ADR 0002：先有客户再实现） |
-| 结算面（payouts/账单） | 待补 `shopify_admin.list_payouts` 等 <!-- capability:shopify.settlements=unmapped --> | **需一次接入** | 上游 Shopify Admin GraphQL 有该面；现行 REST 结算直连将被撤下 |
-| 库存面 | 同上 <!-- capability:shopify.inventory=unmapped --> | **需一次接入** | 三方对账缺此腿不成立；不得以「零差异」冒充已核对 |
+| 结算面（payouts/账单） | 待补 `shopify_admin.list_payouts` 等 <!-- capability:shopify.settlements=unavailable --> | **需一次接入** | 上游 Shopify Admin GraphQL 有该面；现行 REST 结算直连将被撤下 |
+| 库存面 | 同上 <!-- capability:shopify.inventory=available --> | **需一次接入** | 三方对账缺此腿不成立；不得以「零差异」冒充已核对 |
 | 拼多多 | 不立 provider <!-- capability:pinduoduo.orders=unavailable --> | **不提供** | 上游接口 schema 缺失；不声明绑定、不留槽位 |
 | 选品热销（平台侧） | — | **不提供** | 无通道提供该类动作；不属能力矩阵四条交易流，故不占锚点 |
 | 售后口碑（平台侧） | — | **不提供** | 同上 |

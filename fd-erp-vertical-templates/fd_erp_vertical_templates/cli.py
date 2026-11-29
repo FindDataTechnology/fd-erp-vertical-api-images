@@ -30,6 +30,10 @@ EXTERNAL_SITE_DOCS: tuple[str, ...] = (
     "fd-marketing-web/src/components/AlmanacSite.astro",
     "fd-official-web/src/components/ErpLanding.astro",
     "fd-erp/docs/README.md",          # ERP 对外口径唯一出处（章程派生件）
+    # 已发布的能力表述页（change close-the-storefront-loop）：源稿带锚点，
+    # 发布产物不带锚点但必须存在——防「源稿对了、发布页没更新」。
+    "fd-official-web/collateral/solution/solution.md",
+    "fd-official-web/public/solution/index.html",
 )
 
 

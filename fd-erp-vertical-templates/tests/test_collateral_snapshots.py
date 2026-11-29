@@ -129,9 +129,11 @@ def test_doc_anchor_drift_on_snapshot_is_caught(tmp_path):
     text = (SNAP / "crossborder-supply-map.md").read_text(encoding="utf-8")
     m = ANCHOR_RE.search(text)
     assert m, "快照里应当有至少一个能力锚点"
+    # 翻成与当前**不同**的状态才构成漂移（原状态可能已是 available，写死会假绿）
+    flipped = "unmapped" if m.group(3) != "unmapped" else "available"
     bad = tmp_path / "bad.md"
     bad.write_text(text.replace(
-        m.group(0), f"<!-- capability:{m.group(1)}.{m.group(2)}=available -->", 1),
+        m.group(0), f"<!-- capability:{m.group(1)}.{m.group(2)}={flipped} -->", 1),
         encoding="utf-8")
     res = check_template(REPO / "templates" / "crossborder", doc_paths=[bad])
     assert res["ok"] is False

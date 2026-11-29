@@ -24,7 +24,10 @@ def test_validate_passes_on_current_template(capsys):
     assert _run_validate(str(TEMPLATE)) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["ok"] is True
-    assert out["capability"]["summary"]["available"] == 0
+    summary = out["capability"]["summary"]
+    # 三态齐全且非空（不写死数字：矩阵会随平台接入变化）
+    assert set(summary) == {"available", "unavailable", "unmapped"}
+    assert sum(summary.values()) > 0
 
 
 def test_validate_red_when_preset_declares_unbound_leg(tmp_path, capsys):
