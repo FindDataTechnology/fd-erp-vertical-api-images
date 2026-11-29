@@ -67,3 +67,32 @@ def test_points_rules_and_balance(book):
     assert book.points_balance(m) == 0
     assert [r["kind"] for r in book.points_history(m)["rows"]] == [
         "earned", "redeemed", "expired"]
+
+
+class _Kernel:
+    def __init__(self):
+        self.calls = []
+
+    def submit_proposal(self, stable_id, lines, **kw):
+        self.calls.append((stable_id, lines, kw))
+        return {"id": len(self.calls), "status": "pending"}
+
+
+def test_stored_value_submits_balanced_proposal(tmp_path):
+    k = _Kernel()
+    book = MembershipBook("tpl-rest", tmp_path / "data", kernel=k)
+    m = book.create_member("13800000000")["ref"]
+    book.topup(m, "100", external_ref="pay-1")
+    book.gift(m, "10")
+    book.consume(m, "30")
+    assert [c[0] for c in k.calls] == [
+        "member-store:SV-000001", "member-store:SV-000002", "member-store:SV-000003"]
+    top = k.calls[0][1]
+    assert top[0]["account_code"] == "1002" and top[0]["direction"] == "debit"
+    assert top[1]["account_code"] == "2203" and top[1]["direction"] == "credit"
+    consume = k.calls[2][1]
+    assert consume[0]["account_code"] == "2203" and consume[0]["direction"] == "debit"
+    assert consume[1]["account_code"] == "6001"
+    # 调整不自动过账
+    book.adjust(m, "-5", note="纠正")
+    assert len(k.calls) == 3

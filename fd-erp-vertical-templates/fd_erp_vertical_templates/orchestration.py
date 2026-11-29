@@ -1073,6 +1073,86 @@ class OrderOrchestrator:
                 "amount": _fmt(amt), "currency": currency,
                 "requires_posting": False}
 
+    def amend_prepaid_order(self, order_ref: str, lines: list[dict[str, Any]],
+                            day: str, *,
+                            channel: str | None = None,
+                            ship_to: dict[str, Any] | None = None,
+                            requested_by: str = "storefront") -> dict[str, Any]:
+        """修改**未付款的预付单**的商品行（ACP update）。
+
+        只允许 pending + 未到账；按零售层重新取价，不信任调用方价格。旧提案事件标
+        `superseded`，新事件同 ref、新 request_id，确认车道只会看到新的一条。
+        收货信息缺省沿用原单。
+        """
+        ev = self._latest(order_ref)
+        payload = ev.get("payload") or {}
+        if ev.get("record") != "order" or payload.get("settlement_mode") != "prepaid":
+            raise TemplateError("NOT_FOUND", f"预付单不存在：{order_ref}")
+        if ev.get("status") == "cancelled":
+            raise TemplateError("WORKFLOW_STATE", f"订单已取消，不可修改：{order_ref}")
+        if ev.get("status") != "pending":
+            raise TemplateError("WORKFLOW_STATE",
+                                f"订单不可修改（当前 {ev.get('status')}）：{order_ref}")
+        if any(e.get("record") == "payment_received"
+               and e.get("order_ref") == order_ref
+               and e.get("status") == "accepted"
+               for e in self._events()):
+            raise TemplateError("WORKFLOW_STATE",
+                                f"订单已到账，不可修改：{order_ref}")
+        if not lines:
+            raise TemplateError("INVALID_ARGUMENT", "订单行不得为空")
+        channel = channel or str(payload.get("channel") or "") or None
+        if not channel:
+            raise TemplateError("INVALID_ARGUMENT", "缺少渠道，无法按零售价重取")
+        ship = dict(payload.get("ship_to") or {})
+        if ship_to:
+            ship.update({k: v for k, v in ship_to.items() if v})
+        priced: list[dict[str, Any]] = []
+        total = Decimal(0)
+        for ln in lines:
+            code = str(ln.get("product_code") or ln.get("item_id") or "").strip()
+            prod = self._master.find_by_code("product", code)
+            if prod is None:
+                raise TemplateError("NOT_FOUND", f"商品未建档：{code}")
+            if prod.get("state") != "active":
+                raise TemplateError("MASTER_DATA_STATE",
+                                    f"商品非可售状态（{prod.get('state')}）：{code}")
+            qty = _dec(ln.get("qty") if "qty" in ln else ln.get("quantity"),
+                       "订单数量")
+            if qty <= 0:
+                raise TemplateError("INVALID_ARGUMENT", "订单数量须 > 0")
+            quote = self._pricing.resolve_retail_price(
+                self._tenant, channel, code, day)
+            if not quote or not quote.get("sellable"):
+                raise TemplateError("INVALID_ARGUMENT", f"无可售零售价：{code}")
+            line_total = Decimal(str(quote["unit_price"])) * qty
+            total += line_total
+            priced.append({**quote, "qty": _fmt(qty),
+                           "line_total": _fmt(line_total)})
+        events = self._events()
+        events = [e if not (e.get("ref") == order_ref
+                            and e.get("record") == "order"
+                            and e.get("status") == "pending") else {**e,
+                                                                    "status": "superseded"}
+                  for e in events]
+        self._log.rewrite(events)
+        new_payload = {**payload, "lines": priced,
+                       "amount_total": _fmt(total), "currency": self._currency,
+                       "ship_to": ship}
+        request_id = uuid.uuid4().hex
+        self._append({"record": "order", "ref": order_ref,
+                      "request_id": request_id,
+                      "event": "amended", "status": "pending",
+                      "payload": new_payload,
+                      "requested_by": requested_by,
+                      "note": "预付单改行：按零售层重取价；旧提案已 superseded"})
+        return {"order_ref": order_ref, "status": "pending",
+                "request_id": request_id, "amount_total": _fmt(total),
+                "currency": self._currency,
+                "settlement_mode": "prepaid",
+                "payment_state": "awaiting_payment",
+                "priced_lines": priced}
+
     def cancel_prepaid_order(self, order_ref: str, reason: str, *,
                              requested_by: str = "storefront") -> dict[str, Any]:
         """取消**未付款的预付单**（零售/ACP）：不触核信用与资金。

@@ -1,0 +1,60 @@
+{
+ "name": "农业溯源台账·舰队蓝图（模板）",
+ "version": "0.1.0",
+ "description": "作业记录+批次+匿名溯源",
+ "agents": [
+  {
+   "id": "agriculture-traceability-watcher",
+   "name": "巡检岗",
+   "description": "按周期巡检数据与差异",
+   "persona": "每回合巡检数据源，差异如实报出，不猜。"
+  },
+  {
+   "id": "agriculture-traceability-reconciler",
+   "name": "核对岗",
+   "description": "差异逐条定性并引用证据",
+   "persona": "逐条定性差异，引用双侧原始引用；结论经 proposal 回写。"
+  },
+  {
+   "id": "agriculture-traceability-decider",
+   "name": "拍板岗",
+   "description": "升级差异裁决（拟稿经确认门落账）",
+   "persona": "对升级差异裁决；确认门只在本席位。"
+  }
+ ],
+ "fleet": {
+  "members": [
+   {
+    "ref": "agriculture-traceability-watcher",
+    "cadence": {
+     "cron": "0 1 * * *"
+    }
+   },
+   {
+    "ref": "agriculture-traceability-reconciler",
+    "cadence": {
+     "cron": "30 1 * * *"
+    }
+   },
+   {
+    "ref": "agriculture-traceability-decider",
+    "cadence": {
+     "cron": "0 2 * * *"
+    }
+   }
+  ],
+  "orchestration": {
+   "mode": "watch-reconcile-approve"
+  }
+ },
+ "monitoring": {
+  "escalate": {
+   "threshold": "未定性差异 > 0 或金额差异超阈值",
+   "seat": "owner"
+  }
+ },
+ "_casting": {
+  "packDependencies": {},
+  "note": "骨架蓝图：三岗在本包内联，铸造前按行业补 target。"
+ }
+}

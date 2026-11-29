@@ -12,7 +12,7 @@
   证据：code:fd-erp-ledger-mcp/fd_erp_ledger_mcp/migrations/0005_billing_fx_provenance.sql；code:fd-erp-ledger-mcp/fd_erp_ledger_mcp/fx.py
 - **对账只读滩头：四类差异含双侧原始引用，对外部系统零写入**  
   证据：mcp_tool:run_reconciliation；mcp_tool:get_recon_report；test:test_missing_and_extra
-- **三个行业模板以四件套交付（连接器 pack / 舰队蓝图 / 科目映射 / 报表 preset），各件独立版本**  
+- **四个行业模板以四件套交付（含农业溯源骨架）（连接器 pack / 舰队蓝图 / 科目映射 / 报表 preset），各件独立版本**  
   证据：asset:templates/crossborder/manifest.json；asset:templates/restaurant-chain/manifest.json；asset:templates/supply-chain/manifest.json
 - **扩展件：取价规则 pack（规则带出处）+ 四端页面集 pack（壹座底座契约）**  
   证据：asset:templates/supply-chain/pricing-rules/pack.json；asset:templates/supply-chain/pagesets/pack.json

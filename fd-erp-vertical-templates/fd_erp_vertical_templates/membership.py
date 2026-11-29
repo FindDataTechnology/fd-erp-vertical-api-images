@@ -44,9 +44,21 @@ def _points(value: Decimal) -> str:
     return str(value.quantize(Q0, rounding=ROUND_HALF_UP))
 
 
+#: 储值过账口径（产品 2026-11-30 定）：充值 借银行存款/贷预收账款；
+#: 消费 借预收账款/贷主营业务收入；赠送 借销售费用/贷预收账款。
+#: 平台只记账，不经手资金；调整不自动过账（人工更正）。
+CASH_ACCOUNT = "1002"
+LIABILITY_ACCOUNT = "2203"
+REVENUE_ACCOUNT = "6001"
+EXPENSE_ACCOUNT = "6601"
+
+
 class MembershipBook:
-    def __init__(self, tenant_id: str, data_dir: str | Path):
+    def __init__(self, tenant_id: str, data_dir: str | Path, *,
+                 kernel: Any = None, base_currency: str = "CNY"):
         self._tenant = tenant_id
+        self._kernel = kernel
+        self._base = base_currency
         self._log = EventLog(Path(data_dir) / f"membership-{tenant_id}.jsonl")
 
     def _events(self) -> list[dict[str, Any]]:
@@ -163,9 +175,41 @@ class MembershipBook:
                                   "external_ref": str(external_ref or ""),
                                   "note": str(note or "")},
                       "at": _now(), "by": str(by)})
+        posting = self._post_stored(fact, kind, abs(amt), by)
         return {"ref": fact, "member": ref, "kind": kind, "amount": _money(amt),
                 "balance": _money(self.stored_balance(ref)),
+                "posting": posting,
                 "caliber_note": "平台只记商家对会员的负债，不经手资金、不提供退款/提现"}
+
+    def _post_stored(self, fact: str, kind: str, amount: Decimal,
+                     by: str) -> dict[str, Any]:
+        """储值事实 → 内核 proposal（待确认门拍板，不自动过账）。"""
+        if kind == "adjust":
+            return {"skipped": "manual_adjust"}
+        if self._kernel is None:
+            return {"skipped": "no_kernel"}
+        if kind in ("topup", "gift"):
+            lines = [
+                {"account_code": CASH_ACCOUNT if kind == "topup" else EXPENSE_ACCOUNT,
+                 "direction": "debit", "amount": _money(amount), "currency": self._base},
+                {"account_code": LIABILITY_ACCOUNT, "direction": "credit",
+                 "amount": _money(amount), "currency": self._base},
+            ]
+        else:  # consume
+            lines = [
+                {"account_code": LIABILITY_ACCOUNT, "direction": "debit",
+                 "amount": _money(amount), "currency": self._base},
+                {"account_code": REVENUE_ACCOUNT, "direction": "credit",
+                 "amount": _money(amount), "currency": self._base},
+            ]
+        try:
+            proposal = self._kernel.submit_proposal(
+                f"member-store:{fact}", lines, source_ref=fact, kind="journal",
+                lane_title=f"会员储值·{kind}", submitted_by=str(by))
+        except Exception as exc:  # noqa: BLE001 — 协议边界
+            return {"submitted": False, "reason": type(exc).__name__,
+                    "message": str(getattr(exc, "message", exc))}
+        return {"submitted": True, "proposal": proposal}
 
     def topup(self, ref: str, amount: Any, *, channel: str = "",
               external_ref: str = "", by: str = "ops") -> dict[str, Any]:

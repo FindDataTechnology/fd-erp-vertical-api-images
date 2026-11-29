@@ -167,7 +167,7 @@
   },
   {
    "id": "templates.four-piece",
-   "capability": "三个行业模板以四件套交付（连接器 pack / 舰队蓝图 / 科目映射 / 报表 preset），各件独立版本",
+   "capability": "四个行业模板以四件套交付（含农业溯源骨架）（连接器 pack / 舰队蓝图 / 科目映射 / 报表 preset），各件独立版本",
    "status": "delivered",
    "patterns": [
     "行业模板四件套",

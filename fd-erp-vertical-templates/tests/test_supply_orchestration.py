@@ -554,6 +554,44 @@ def test_cancel_prepaid_refuses_paid_or_confirmed(retail_board):
     assert "已到账" in ei.value.message
 
 
+def test_amend_prepaid_order_reprices_and_supersedes(retail_board):
+    board, _k, _m = retail_board
+    out = board.accept_prepaid_order(
+        [{"product_code": "P001", "qty": 1}], DAY, channel=CHANNEL, ship_to=SHIP)
+    ref = out["order_ref"]
+    amended = board.amend_prepaid_order(
+        ref, [{"product_code": "P002", "qty": 2}], DAY, channel=CHANNEL)
+    assert amended["amount_total"] == "176"          # 88 × 2
+    latest = board._latest(ref)
+    assert latest["event"] == "amended" and latest["status"] == "pending"
+    assert latest["payload"]["lines"][0]["product"] == "P002"
+    # 确认车道取新行，旧提案已 superseded（预付单到账后才可确认）
+    board.record_payment_received(ref, amount="176", proof_ref="bank-amend",
+                                  idempotency_key="amend-1")
+    assert board.confirm_order(amended["request_id"])["status"] == "confirmed"
+
+
+def test_amend_refused_after_payment_or_cancel(retail_board):
+    board, _k, _m = retail_board
+    out = board.accept_prepaid_order(
+        [{"product_code": "P001", "qty": 1}], DAY, channel=CHANNEL, ship_to=SHIP)
+    ref = out["order_ref"]
+    board.record_payment_received(ref, amount="120", proof_ref="bank-a",
+                                  idempotency_key="a1")
+    with pytest.raises(TemplateError) as ei:
+        board.amend_prepaid_order(ref, [{"product_code": "P002", "qty": 1}],
+                                  DAY, channel=CHANNEL)
+    assert "已到账" in ei.value.message
+
+    out2 = board.accept_prepaid_order(
+        [{"product_code": "P001", "qty": 1}], DAY, channel=CHANNEL, ship_to=SHIP)
+    board.cancel_prepaid_order(out2["order_ref"], "取消")
+    with pytest.raises(TemplateError):
+        board.amend_prepaid_order(out2["order_ref"],
+                                  [{"product_code": "P002", "qty": 1}],
+                                  DAY, channel=CHANNEL)
+
+
 def test_confirm_prepaid_without_payment_is_blocked(retail_board):
     """0.12：未到账不可确认（确认会放货）。"""
     board, _k, _m = retail_board

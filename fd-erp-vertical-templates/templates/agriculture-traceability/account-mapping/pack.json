@@ -1,0 +1,52 @@
+{
+ "schema": "erp-vertical-connector-pack/v1",
+ "name": "农业溯源台账·科目映射包",
+ "version": "0.1.0",
+ "description": "行业科目对齐内核通用科目（呈现层）；映射只影响报表与查询，不改已落账分录。",
+ "tags": [
+  "ERP",
+  "agriculture-traceability",
+  "科目映射"
+ ],
+ "visibility": "public",
+ "category": "facet",
+ "account_mapping": {
+  "schema": "erp-account-mapping/v1",
+  "vertical": "agriculture-traceability",
+  "version": "0.1.0",
+  "universal_preset_version": "v1",
+  "industry_accounts": [
+   {
+    "code": "AG-0001",
+    "name_zh": "行业营业收入",
+    "name_en": "Industry operating revenue",
+    "maps_to": "4000",
+    "kind": "revenue"
+   },
+   {
+    "code": "AG-0002",
+    "name_zh": "行业营业成本",
+    "name_en": "Industry cost of sales",
+    "maps_to": "5000",
+    "kind": "expense"
+   }
+  ]
+ },
+ "skills": [
+  {
+   "name": "erp-agriculture-traceability-mapping-discipline",
+   "description": "映射纪律卡：只做呈现层对齐，不向内核注入科目行。"
+  }
+ ],
+ "mcpServers": [],
+ "fleet": {
+  "members": [],
+  "orchestration": {
+   "mode": "presentation"
+  }
+ },
+ "_casting": {
+  "packDependencies": {},
+  "note": "骨架映射包：科目按行业补齐。"
+ }
+}

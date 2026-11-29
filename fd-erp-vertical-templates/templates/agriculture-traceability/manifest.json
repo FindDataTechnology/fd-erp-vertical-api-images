@@ -1,0 +1,59 @@
+{
+ "schema": "erp-vertical-template/v1",
+ "vertical": "agriculture-traceability",
+ "name_zh": "农业溯源台账",
+ "name_en": "Agriculture Traceability",
+ "version": "0.1.0",
+ "description_zh": "农业溯源台账四件套骨架：连接器（无外部写）、舰队蓝图（作业/批次/提醒巡检）、科目映射（非账务）、报表 preset（溯源与批次台账）；匿名溯源页由 API 的 /shop/{tenant}/trace/{token} 提供。",
+ "description_en": "Agriculture traceability four-piece skeleton; anonymous trace page is served by the API at /shop/{tenant}/trace/{token}.",
+ "assets": {
+  "connector_pack": {
+   "kind": "pack",
+   "path": "connector-pack/pack.json",
+   "version": "0.1.0"
+  },
+  "fleet_blueprint": {
+   "kind": "fleet-blueprint",
+   "path": "fleet/template.json",
+   "version": "0.1.0"
+  },
+  "account_mapping_pack": {
+   "kind": "pack",
+   "path": "account-mapping/pack.json",
+   "version": "0.1.0"
+  },
+  "report_preset": {
+   "kind": "report-preset",
+   "path": "report-preset/preset.json",
+   "version": "0.1.0"
+  },
+  "pagesets_pack": {
+   "kind": "pageset-pack",
+   "path": "pagesets/pack.json",
+   "version": "0.1.0"
+  }
+ },
+ "constraints": {
+  "ledger_access": "kernel-tools-only",
+  "bypass_ledger_forbidden": true,
+  "writeback_lane": "kernel-proposal-whitelist",
+  "external_write": "none"
+ },
+ "pack_v2": {
+  "compatible": true,
+  "note": "四件套均为 pack v2 形状；市场安装模板 = 全件一并到位、各件独立升级。"
+ },
+ "i18n": {
+  "en": {
+   "name": "Agriculture Traceability",
+   "description": "records, batches, public trace"
+  }
+ },
+ "boundaries_zh": {
+  "anonymous_surface": "匿名页由 API 提供，不属四件套资产；只输出白名单字段",
+  "accounting": "作业事实不进账本；出入库仍走库存作业车道"
+ },
+ "casting": {
+  "generated_by": "new-vertical"
+ }
+}

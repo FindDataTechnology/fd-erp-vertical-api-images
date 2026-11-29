@@ -1,0 +1,35 @@
+{
+ "schema": "erp-report-preset/v1",
+ "name": "农业溯源台账·报表 preset",
+ "vertical": "agriculture-traceability",
+ "version": "0.1.0",
+ "notes": "骨架 preset：报表口径须带出处；无出处数字不上报。",
+ "reports": [
+  {
+   "key": "agriculture-traceability-daily",
+   "title_zh": "日结对账日报",
+   "title_en": "Daily reconciliation report",
+   "kind": "report",
+   "sections": [
+    {
+     "key": "orders",
+     "label_zh": "订单流",
+     "label_en": "Orders",
+     "metrics": [
+      "order_count"
+     ]
+    },
+    {
+     "key": "diffs",
+     "label_zh": "差异",
+     "label_en": "Diffs",
+     "metrics": [
+      "missing_in_right",
+      "extra_in_right"
+     ]
+    }
+   ],
+   "caliber": "原币对账；本位币折算带汇率出处，无出处不折算。"
+  }
+ ]
+}

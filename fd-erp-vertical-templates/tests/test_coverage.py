@@ -104,7 +104,7 @@ def test_snapshot_matches_live_measurement():
 def test_three_templates_assets_enumerated():
     """三模板四件套资产齐 + supply-chain 扩展件与四端页面集齐。"""
     assets = cov.parse_template_assets(TEMPLATES)
-    assert set(assets) == {"crossborder", "restaurant-chain", "supply-chain"}
+    assert set(assets) == {"agriculture-traceability", "crossborder", "restaurant-chain", "supply-chain"}
     required = ("connector_pack", "fleet_blueprint",
                 "account_mapping_pack", "report_preset")
     for name, info in assets.items():

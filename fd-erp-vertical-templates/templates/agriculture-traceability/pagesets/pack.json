@@ -1,0 +1,43 @@
+{
+ "schema": "erp-vertical-connector-pack/v1",
+ "name": "农业溯源台账·页面集包",
+ "version": "0.1.0",
+ "description": "四端页面集骨架（UE/SE/SP/CP）：页面建在既有小程序底座，数据与 MCP 同源，确认门交互一致。",
+ "tags": [
+  "ERP",
+  "agriculture-traceability",
+  "页面集"
+ ],
+ "visibility": "public",
+ "category": "facet",
+ "pagesets": [
+  {
+   "key": "agriculture-traceability-ue",
+   "target_end": "ue",
+   "title_zh": "UE 工作台",
+   "title_en": "UE console",
+   "pages": [
+    "home",
+    "list",
+    "detail"
+   ]
+  }
+ ],
+ "skills": [
+  {
+   "name": "erp-agriculture-traceability-pagesets-discipline",
+   "description": "页面集纪律卡：载体唯一、数据同源、确认门交互一致。"
+  }
+ ],
+ "mcpServers": [],
+ "fleet": {
+  "members": [],
+  "orchestration": {
+   "mode": "pagesets"
+  }
+ },
+ "_casting": {
+  "packDependencies": {},
+  "note": "骨架页面集包。"
+ }
+}

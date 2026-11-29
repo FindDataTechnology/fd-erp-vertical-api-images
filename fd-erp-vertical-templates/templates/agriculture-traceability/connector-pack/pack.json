@@ -1,0 +1,39 @@
+{
+ "schema": "erp-vertical-connector-pack/v1",
+ "name": "农业溯源台账·连接器包",
+ "version": "0.1.0",
+ "description": "作业记录+批次+匿名溯源",
+ "tags": [
+  "ERP",
+  "agriculture-traceability",
+  "connector"
+ ],
+ "notes": "publish-ready 源清单（未上架，packId 未铸造）。作业记录+批次+匿名溯源。",
+ "visibility": "public",
+ "category": "facet",
+ "connector_bindings": [],
+ "skills": [
+  {
+   "name": "erp-agriculture-traceability-connector-discipline",
+   "description": "连接器纪律卡：外部系统对接只经连接器载体；BYOK 凭证零落库零日志；未接通如实 NOT_WIRED。"
+  }
+ ],
+ "mcpServers": [],
+ "fleet": {
+  "members": [],
+  "orchestration": {
+   "mode": "handoff"
+  }
+ },
+ "_casting": {
+  "packDependencies": {},
+  "note": "publish-ready 源清单（未上架，packId 未铸造）。作业记录+批次+匿名溯源。"
+ },
+ "i18n": {
+  "en": {
+   "name": "Agriculture Traceability connector pack",
+   "description": "records, batches, public trace",
+   "notes": "Publish-ready source (not yet published; packId not minted)。records, batches, public trace。"
+  }
+ }
+}
