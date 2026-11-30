@@ -958,6 +958,9 @@ class OrderOrchestrator:
                                     "reason": quote.get("reason")})
                 if variant_id:
                     quote["variant"] = {"id": variant_id, "label": vlabel}
+                comps = (prod.get("payload") or {}).get("components")
+                if comps:
+                    quote["components"] = comps
             total += Decimal(quote["line_total"])
             priced.append({**quote, "unit": str(ln.get("unit") or "")})
 

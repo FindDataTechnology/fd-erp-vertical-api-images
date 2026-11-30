@@ -276,6 +276,27 @@ class ChangeStore:
             if len(arr) > 12:
                 raise TemplateError("INVALID_ARGUMENT", "图片数量超过 12")
             out["images"] = arr
+        if "components" in it:
+            comps = it["components"]
+            if not isinstance(comps, list):
+                raise TemplateError("INVALID_ARGUMENT", "components 须为数组")
+            arr = []
+            for c in comps:
+                if not isinstance(c, dict):
+                    raise TemplateError("INVALID_ARGUMENT", "组成项须为对象")
+                code = str(c.get("product_code") or "").strip()
+                if not code:
+                    raise TemplateError("INVALID_ARGUMENT", "组成项缺 product_code")
+                try:
+                    q = int(c.get("qty"))
+                except (TypeError, ValueError) as exc:
+                    raise TemplateError("INVALID_ARGUMENT", "组成数量须为正整数") from exc
+                if q <= 0:
+                    raise TemplateError("INVALID_ARGUMENT", "组成数量须 > 0")
+                arr.append({"product_code": code, "qty": q})
+            if len(arr) > 50:
+                raise TemplateError("INVALID_ARGUMENT", "组成项超过 50")
+            out["components"] = arr
         if not out:
             raise TemplateError("INVALID_ARGUMENT", "内容变更无可写字段")
         return out
@@ -289,7 +310,8 @@ class ChangeStore:
                 raise TemplateError("NOT_FOUND",
                                     f"商品未建档：{it['product_code']}")
             changes = {k: it[k] for k in
-                       ("name", "description", "specs", "variants", "images")
+                       ("name", "description", "specs", "variants", "images",
+                        "components")
                        if k in it}
             req = master.update_entity(snap["entity_id"], changes,
                                        requested_by=f"merchant:{decided_by}")
