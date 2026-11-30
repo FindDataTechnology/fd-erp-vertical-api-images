@@ -689,3 +689,37 @@ def test_purchase_order_cannot_self_approve(tmp_path):
     with pytest.raises(TemplateError) as ei:
         proc.confirm_purchase_order(po["request_id"], decided_by="agent")
     assert "独立审批" in ei.value.message
+
+
+def test_prepaid_discount_includes_promo_and_coupon(retail_board):
+    """discount = 满减 + 券；小计−折扣+运费 == 应付。"""
+    board, _k, _m = retail_board
+    out = board.accept_prepaid_order(
+        [{"product_code": "P001", "qty": 1}], DAY, channel=CHANNEL, ship_to=SHIP,
+        promo_rules=[{"id": "p1", "threshold": "100", "reduce": "10"}],
+        coupon_rule={"code": "C10", "kind": "percent", "value": "10"},
+        shipping_rule={"fee": "8"})
+    sub, disc = float(out["subtotal"]), float(out["discount"])
+    ship, total = float(out["shipping_fee"]), float(out["amount_total"])
+    assert abs((sub - disc + ship) - total) < 1e-6
+    promo_d = float((out.get("promo") or {}).get("discount") or 0)
+    coupon_d = float((out.get("coupon") or {}).get("discount") or 0)
+    assert promo_d > 0 and coupon_d > 0
+    assert abs(disc - (promo_d + coupon_d)) < 1e-6
+
+
+def test_return_reject_then_reapply_then_decide(retail_board):
+    """驳回后买家可再申请，且新申请能被正常裁决。"""
+    board, _k, _m = retail_board
+    out = board.accept_prepaid_order(
+        [{"product_code": "P001", "qty": 1}], DAY, channel=CHANNEL, ship_to=SHIP)
+    ref = out["order_ref"]
+    board.record_payment_received(ref, amount="120", proof_ref="b-1",
+                                  idempotency_key="b-1")
+    r1 = board.request_return(ref, "坏了", requested_by="buyer")
+    d1 = board.decide_return(ref, "rejected", "不符")
+    assert d1["duplicate"] is False and d1["state"] == "rejected"
+    r2 = board.request_return(ref, "再申请", requested_by="buyer")
+    assert r2["duplicate"] is False          # 新申请被受理（不再被旧 pending 挡住）
+    d2 = board.decide_return(ref, "approved", "同意")
+    assert d2["duplicate"] is False and d2["state"] == "approved"

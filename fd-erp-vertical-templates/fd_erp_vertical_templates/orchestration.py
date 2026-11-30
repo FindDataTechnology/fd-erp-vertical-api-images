@@ -994,6 +994,10 @@ class OrderOrchestrator:
                              "kind": coupon_rule.get("kind"),
                              "value": coupon_rule.get("value"),
                              "discount": _fmt(discount)}
+        # 订单级 discount = 满减 + 券（两者都已从 total 扣掉），保证
+        # subtotal - discount + shipping_fee == amount_total。
+        discount_total = (Decimal((promo_record or {}).get("discount") or "0")
+                          + Decimal((coupon_record or {}).get("discount") or "0"))
         shipping_fee = Decimal(0)
         if shipping_rule:
             try:
@@ -1051,7 +1055,7 @@ class OrderOrchestrator:
                           "lines": priced,
                           "amount_total": amount,
                           "subtotal": _fmt(subtotal.quantize(Decimal("0.000001"))),
-                          "discount": (coupon_record or {}).get("discount", "0"),
+                          "discount": _fmt(discount_total),
                 "shipping_fee": _fmt(shipping_fee),
                           "shipping_fee": _fmt(shipping_fee),
                           **({"coupon": coupon_record} if coupon_record else {}),
@@ -1076,7 +1080,7 @@ class OrderOrchestrator:
                 "request_id": self._latest(order_ref)["request_id"],
                 "amount_total": amount, "currency": self._currency,
                 "subtotal": _fmt(subtotal.quantize(Decimal("0.000001"))),
-                "discount": (coupon_record or {}).get("discount", "0"),
+                "discount": _fmt(discount_total),
                 "shipping_fee": _fmt(shipping_fee),
                 **({"coupon": coupon_record} if coupon_record else {}),
                 **({"promo": promo_record} if promo_record else {}),
@@ -1418,11 +1422,18 @@ class OrderOrchestrator:
         if not reason:
             raise TemplateError("INVALID_ARGUMENT", "退货申请须填原因",
                                 detail={"missing": "reason"})
-        for e in self._events():
-            if e.get("record") == "return_requested" and e.get("order_ref") == order_ref                     and e.get("status") == "pending":
-                return {"requested": True, "order_ref": order_ref,
-                        "return_ref": e.get("ref"), "duplicate": True,
-                        "reason": (e.get("payload") or {}).get("reason")}
+        _evs = self._events()
+        for _i, e in enumerate(_evs):
+            if e.get("record") == "return_requested" and e.get("order_ref") == order_ref \
+                    and e.get("status") == "pending":
+                # 只有「尚未被裁决」的 pending 申请才算在途；被驳回/批准后买家可再申请。
+                decided_after = any(
+                    x.get("record") == "return_decision"
+                    and x.get("order_ref") == order_ref for x in _evs[_i + 1:])
+                if not decided_after:
+                    return {"requested": True, "order_ref": order_ref,
+                            "return_ref": e.get("ref"), "duplicate": True,
+                            "reason": (e.get("payload") or {}).get("reason")}
         ref = _ref("RT", f"{self._tenant}|{order_ref}|return")
         self._append({"record": "return_requested", "ref": ref, "order_ref": order_ref,
                       "status": "pending",
@@ -1446,7 +1457,13 @@ class OrderOrchestrator:
                    and e.get("order_ref") == order_ref and e.get("status") == "pending"]
         if not pending:
             raise TemplateError("WORKFLOW_STATE", f"无待处理退货申请：{order_ref}")
-        for e in events:
+        # 幂等判据是「对**本笔** pending 申请已裁决」：按事件顺序只看 pending 申请
+        # 之后出现的决定。上一笔申请（如被驳回后买家再申请）的决定不算重复。
+        req_idx = max(i for i, e in enumerate(events)
+                      if e.get("status") == "pending"
+                      and e.get("record") == "return_requested"
+                      and e.get("order_ref") == order_ref)
+        for e in events[req_idx + 1:]:
             if e.get("record") == "return_decision" and e.get("order_ref") == order_ref:
                 return {"decided": True, "order_ref": order_ref, "state": e.get("status"),
                         "decision_ref": e.get("ref"), "duplicate": True}
