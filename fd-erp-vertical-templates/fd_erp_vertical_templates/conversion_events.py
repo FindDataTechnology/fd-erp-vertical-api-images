@@ -50,7 +50,8 @@ class ConversionLog:
 
     def record(self, kind: str, *, session: str,
                product_code: str | None = None,
-               order_ref: str | None = None) -> dict[str, Any]:
+               order_ref: str | None = None,
+               src: str | None = None) -> dict[str, Any]:
         if kind not in KINDS and kind != ORDER_KIND:
             raise TemplateError("INVALID_ARGUMENT",
                                 f"事件类型须为 {KINDS + (ORDER_KIND,)}，收到 {kind!r}")
@@ -66,12 +67,29 @@ class ConversionLog:
             ev["product_code"] = str(product_code)[:64]
         if order_ref:
             ev["order_ref"] = str(order_ref)[:64]
+        host = str(src or "").strip().lower()
+        host = host.replace("www.", "", 1) if host.startswith("www.") else host
+        ev["src"] = (host[:64] or "direct")
         self._path.parent.mkdir(parents=True, exist_ok=True)
         with self._path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(ev, ensure_ascii=False) + "\n")
             fh.flush()
             os.fsync(fh.fileno())
         return ev
+
+    def sources(self, days: int = 30) -> list[dict[str, Any]]:
+        from datetime import date as _date, timedelta as _td
+        cutoff = (_date.today() - _td(days=days)).isoformat()
+        counts: dict[str, int] = {}
+        for e in self._events():
+            if e.get("kind") != "page_view":
+                continue
+            if str(e.get("day") or "") < cutoff:
+                continue
+            s = str(e.get("src") or "direct")
+            counts[s] = counts.get(s, 0) + 1
+        return [{"src": k, "views": v}
+                for k, v in sorted(counts.items(), key=lambda x: -x[1])[:10]]
 
     def funnel(self, day: str) -> dict[str, Any]:
         """某日漏斗：每级按去重会话数计；无事件如实 0。"""
