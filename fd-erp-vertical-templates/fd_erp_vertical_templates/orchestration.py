@@ -834,6 +834,7 @@ class OrderOrchestrator:
                              coupon_rule: dict[str, Any] | None = None,
                              promo_rules: list[dict[str, Any]] | None = None,
                              stock_reservation: dict[str, Any] | None = None,
+                             buyer_note: str | None = None,
                              stock_status: str = "unverified") -> dict[str, Any]:
         """零售预付单受理（change establish-ai-native-ecommerce-stack 0.7/0.8）。
 
@@ -1035,6 +1036,7 @@ class OrderOrchestrator:
                           **({"promo": promo_record} if promo_record else {}),
                           **({"stock_reservation": stock_reservation}
                              if stock_reservation else {}),
+                          **({"buyer_note": str(buyer_note)[:200]} if buyer_note else {}),
                           "currency": self._currency,
                           # 库存核对状态（change retail-loop-hardening）：零售单无仓库/批次
                           # 映射，不硬拦；如实标 unverified，不谎称已核。
