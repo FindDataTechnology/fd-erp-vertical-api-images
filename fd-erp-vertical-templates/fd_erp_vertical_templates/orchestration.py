@@ -830,7 +830,8 @@ class OrderOrchestrator:
                              grant_budget: Any | None = None,
                              grant_jti: str | None = None,
                              budget_ledger: Any | None = None,
-                             quoted: dict[str, Any] | None = None) -> dict[str, Any]:
+                             quoted: dict[str, Any] | None = None,
+                             coupon_rule: dict[str, Any] | None = None) -> dict[str, Any]:
         """零售预付单受理（change establish-ai-native-ecommerce-stack 0.7/0.8）。
 
         与 `accept_order` 的差别只有三处，**其余全部复用**（同一张订单事件档、同一
@@ -955,6 +956,19 @@ class OrderOrchestrator:
             total += Decimal(quote["line_total"])
             priced.append({**quote, "unit": str(ln.get("unit") or "")})
 
+        subtotal = total
+        coupon_record: dict[str, Any] | None = None
+        if coupon_rule:
+            from .coupons import CouponBook
+            CouponBook.check_min_total(coupon_rule, subtotal)
+            discount = CouponBook.compute(coupon_rule, subtotal)
+            total = subtotal - discount
+            if total < 0:
+                total = Decimal(0)
+            coupon_record = {"code": coupon_rule.get("code"),
+                             "kind": coupon_rule.get("kind"),
+                             "value": coupon_rule.get("value"),
+                             "discount": _fmt(discount)}
         amount = _fmt(total.quantize(Decimal("0.000001")))
 
         # ---- 1.5) 委托预算闸（agent 自主下单时唯一的上限）----
@@ -995,6 +1009,9 @@ class OrderOrchestrator:
                           "day": day,
                           "lines": priced,
                           "amount_total": amount,
+                          "subtotal": _fmt(subtotal.quantize(Decimal("0.000001"))),
+                          "discount": (coupon_record or {}).get("discount", "0"),
+                          **({"coupon": coupon_record} if coupon_record else {}),
                           "currency": self._currency,
                           # 库存核对状态（change retail-loop-hardening）：零售单无仓库/批次
                           # 映射，不硬拦；如实标 unverified，不谎称已核。
@@ -1011,6 +1028,9 @@ class OrderOrchestrator:
         return {"accepted": True, "order_ref": order_ref, "status": "pending",
                 "request_id": self._latest(order_ref)["request_id"],
                 "amount_total": amount, "currency": self._currency,
+                "subtotal": _fmt(subtotal.quantize(Decimal("0.000001"))),
+                "discount": (coupon_record or {}).get("discount", "0"),
+                **({"coupon": coupon_record} if coupon_record else {}),
                 "settlement_mode": "prepaid",
                 "payment_state": "awaiting_payment",
                 "stock_status": "unverified",
