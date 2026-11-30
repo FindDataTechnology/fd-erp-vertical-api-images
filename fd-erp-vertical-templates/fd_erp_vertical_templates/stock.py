@@ -18,6 +18,52 @@ from typing import Any, Iterator
 from .errors import TemplateError
 
 
+class _RedisLock:
+    """最小 RESP 分布式锁（SET NX PX + DEL）。仅在 data_dir 为共享存储时有意义。"""
+
+    def __init__(self, host: str, port: int, key: str, ttl_ms: int = 15000):
+        self._addr = (host, port)
+        self._key = key
+        self._ttl = ttl_ms
+        self._sock = None
+
+    def _cmd(self, *parts: str) -> bytes:
+        buf = f"*{len(parts)}\r\n".encode()
+        for p in parts:
+            b = str(p).encode()
+            buf += f"${len(b)}\r\n".encode() + b + b"\r\n"
+        self._sock.sendall(buf)  # type: ignore[union-attr]
+        import socket as _s
+        data = b""
+        while not data.endswith(b"\r\n"):
+            chunk = self._sock.recv(1024)  # type: ignore[union-attr]
+            if not chunk:
+                break
+            data += chunk
+        return data
+
+    def __enter__(self):
+        import socket as _s
+        import time as _t
+        import uuid as _u
+        self._sock = _s.create_connection(self._addr, timeout=5)
+        self._token = _u.uuid4().hex
+        deadline = _t.monotonic() + 5
+        while _t.monotonic() < deadline:
+            if b"+OK" in self._cmd("SET", self._key, self._token, "NX", "PX", self._ttl):
+                return self
+            _t.sleep(0.05)
+        raise TemplateError("WORKFLOW_STATE", "库存锁获取超时（Redis）")
+
+    def __exit__(self, *exc):
+        try:
+            self._cmd("DEL", self._key)
+        finally:
+            if self._sock:
+                self._sock.close()
+                self._sock = None
+
+
 def _key(code: str, variant_id: str | None = None) -> str:
     code = str(code or "").strip()
     vid = str(variant_id or "").strip()
@@ -33,6 +79,18 @@ class StockStore:
     @contextmanager
     def _locked(self) -> Iterator[dict[str, int]]:
         self._path.parent.mkdir(parents=True, exist_ok=True)
+        host = os.environ.get("REDIS_HOST")
+        if host:
+            with _RedisLock(host, int(os.environ.get("REDIS_PORT") or 6379),
+                            f"stock-lock:{self._tenant}"):
+                try:
+                    data = json.loads(self._path.read_text(encoding="utf-8"))
+                    if not isinstance(data, dict):
+                        data = {}
+                except (FileNotFoundError, json.JSONDecodeError):
+                    data = {}
+                yield data
+            return
         lock = self._path.with_suffix(".lock")
         fh = open(lock, "a+")
         try:
