@@ -236,8 +236,8 @@ def main(argv: list[str] | None = None) -> int:
 
     from .kernel_client import McpKernelClient
     kernel = McpKernelClient(
-        url=os.environ.get("ERP_KERNEL_URL", ""),
-        tenant_id=os.environ.get("ERP_TENANT_ID", ""),
+        url=os.environ.get("ERP_KERNEL_URL") or "",
+        tenant_id=os.environ.get("ERP_TENANT_ID", "default"),
         token=os.environ.get("ERP_KERNEL_TOKEN") or None)
 
     if a.kind == "status":

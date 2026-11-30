@@ -22,7 +22,7 @@ from typing import Any
 
 from .errors import TemplateError
 
-KINDS = ("price", "listing")
+KINDS = ("price", "listing", "content")
 
 #: 商品生命周期里允许商家自助切换的两态。
 LISTING_STATES = ("active", "stop_selling")
@@ -95,6 +95,8 @@ class ChangeStore:
             results = self._apply_price(target, pricing, decided_by)
         elif target["kind"] == "listing":
             results = self._apply_listing(target, master, decided_by)
+        elif target["kind"] == "content":
+            results = self._apply_content(target, master, decided_by)
         target["status"] = "applied"
         target["applied_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
         target["result"] = results
@@ -128,7 +130,9 @@ class ChangeStore:
                 raise TemplateError("INVALID_ARGUMENT", "item 缺 product_code",
                                     detail={"item": it})
             row = {"product_code": code}
-            if kind == "price":
+            if kind == "content":
+                row.update(ChangeStore._validate_content(it))
+            elif kind == "price":
                 price = str(it.get("price") or "").strip()
                 try:
                     if float(price) <= 0:
@@ -192,4 +196,86 @@ class ChangeStore:
             master.confirm_request(req["request_id"])
             results.append({"product_code": it["product_code"],
                             "state": it["state"], "request_id": req["request_id"]})
+        return results
+
+
+    @staticmethod
+    def _validate_content(it: dict[str, Any]) -> dict[str, Any]:
+        """商品内容白名单校验（只收 name/description/specs/variants/images）。"""
+        out: dict[str, Any] = {}
+        if "name" in it:
+            name = str(it["name"] or "").strip()
+            if not name:
+                raise TemplateError("INVALID_ARGUMENT", "商品名 name 不能为空")
+            out["name"] = name
+        if "description" in it:
+            out["description"] = str(it["description"] or "")
+        if "specs" in it:
+            specs = it["specs"]
+            if not isinstance(specs, dict):
+                raise TemplateError("INVALID_ARGUMENT", "specs 须为键值对象")
+            out["specs"] = {str(k): str(v) for k, v in specs.items()}
+        if "variants" in it:
+            vs = it["variants"]
+            if not isinstance(vs, list):
+                raise TemplateError("INVALID_ARGUMENT", "variants 须为数组")
+            seen: set[str] = set()
+            arr: list[dict[str, Any]] = []
+            for v in vs:
+                if not isinstance(v, dict):
+                    raise TemplateError("INVALID_ARGUMENT", "变体须为对象")
+                vid = str(v.get("id") or "").strip()
+                if not vid:
+                    raise TemplateError("INVALID_ARGUMENT", "变体缺 id")
+                if vid in seen:
+                    raise TemplateError("INVALID_ARGUMENT", f"变体 id 重复：{vid}")
+                seen.add(vid)
+                row: dict[str, Any] = {"id": vid, "label": str(v.get("label") or vid)}
+                if v.get("price") not in (None, ""):
+                    try:
+                        pv = float(v["price"])
+                    except (TypeError, ValueError) as exc:
+                        raise TemplateError("INVALID_ARGUMENT",
+                                            f"变体价格非法：{v.get('price')!r}") from exc
+                    if pv <= 0:
+                        raise TemplateError("INVALID_ARGUMENT", "变体价格须 > 0")
+                    row["price"] = str(v["price"])
+                arr.append(row)
+            out["variants"] = arr
+        if "images" in it:
+            imgs = it["images"]
+            if not isinstance(imgs, list):
+                raise TemplateError("INVALID_ARGUMENT", "images 须为数组")
+            arr = []
+            for u in imgs:
+                s = str(u or "").strip()
+                if not s:
+                    continue
+                if not (s.startswith("http://") or s.startswith("https://")
+                        or s.startswith("/")):
+                    raise TemplateError(
+                        "INVALID_ARGUMENT",
+                        f"图片须为 http(s) URL 或站内绝对路径：{s!r}")
+                arr.append(s)
+            out["images"] = arr
+        if not out:
+            raise TemplateError("INVALID_ARGUMENT", "内容变更无可写字段")
+        return out
+
+    def _apply_content(self, change: dict[str, Any], master: Any,
+                       decided_by: str) -> list[dict[str, Any]]:
+        results = []
+        for it in change["items"]:
+            snap = master.find_by_code("product", it["product_code"])
+            if snap is None:
+                raise TemplateError("NOT_FOUND",
+                                    f"商品未建档：{it['product_code']}")
+            changes = {k: it[k] for k in
+                       ("name", "description", "specs", "variants", "images")
+                       if k in it}
+            req = master.update_entity(snap["entity_id"], changes,
+                                       requested_by=f"merchant:{decided_by}")
+            master.confirm_request(req["request_id"], decided_by=decided_by)
+            results.append({"product_code": it["product_code"],
+                            "fields": sorted(changes)})
         return results

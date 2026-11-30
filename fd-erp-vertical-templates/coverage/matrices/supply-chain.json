@@ -295,6 +295,45 @@
     {
       "anchor": false,
       "classification": "直接命中",
+      "domain": "售后处置",
+      "evidence": [
+        {
+          "ref": "GET /erp/supply-chain/v1/se/aftersale-requests",
+          "type": "endpoint"
+        },
+        {
+          "ref": "GET /erp/supply-chain/v1/se/aftersale-requests/{requestId}",
+          "type": "endpoint"
+        },
+        {
+          "ref": "POST /erp/supply-chain/v1/se/aftersale-requests/{requestId}/accept",
+          "type": "endpoint"
+        },
+        {
+          "ref": "POST /erp/supply-chain/v1/se/aftersale-requests/{requestId}/complete",
+          "type": "endpoint"
+        },
+        {
+          "ref": "POST /erp/supply-chain/v1/se/aftersale-requests/{requestId}/processing",
+          "type": "endpoint"
+        },
+        {
+          "ref": "POST /erp/supply-chain/v1/se/aftersale-requests/{requestId}/reject",
+          "type": "endpoint"
+        },
+        {
+          "ref": "templates/supply-chain/pagesets/se-sales/manifest.json#page/se-aftersale-desk",
+          "type": "template_asset"
+        }
+      ],
+      "id": "FP-4760DBF929",
+      "row_status": "覆盖",
+      "subdomain": "se-aftersale-desk",
+      "surface": "se"
+    },
+    {
+      "anchor": false,
+      "classification": "直接命中",
       "domain": "开票审核",
       "evidence": [
         {
