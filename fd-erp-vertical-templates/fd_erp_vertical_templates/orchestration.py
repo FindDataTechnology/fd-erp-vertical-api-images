@@ -832,6 +832,8 @@ class OrderOrchestrator:
                              budget_ledger: Any | None = None,
                              quoted: dict[str, Any] | None = None,
                              coupon_rule: dict[str, Any] | None = None,
+                             promo_rules: list[dict[str, Any]] | None = None,
+                             stock_reservation: dict[str, Any] | None = None,
                              stock_status: str = "unverified") -> dict[str, Any]:
         """零售预付单受理（change establish-ai-native-ecommerce-stack 0.7/0.8）。
 
@@ -958,12 +960,29 @@ class OrderOrchestrator:
             priced.append({**quote, "unit": str(ln.get("unit") or "")})
 
         subtotal = total
+        promo_record: dict[str, Any] | None = None
+        # 自动满减（change storefront-ops-batch）：选满足门槛且立减最大的一档，先于券。
+        if promo_rules:
+            best = None
+            for r in promo_rules:
+                try:
+                    th = Decimal(str(r.get("threshold")))
+                    red = Decimal(str(r.get("reduce")))
+                except (InvalidOperation, TypeError):
+                    continue
+                if red > 0 and subtotal >= th and (best is None or red > best[1]):
+                    best = (r, red, th)
+            if best is not None:
+                disc = min(best[1], subtotal)
+                total = subtotal - disc
+                promo_record = {"id": best[0].get("id"), "threshold": _fmt(best[2]),
+                                "reduce": _fmt(best[1]), "discount": _fmt(disc)}
         coupon_record: dict[str, Any] | None = None
         if coupon_rule:
             from .coupons import CouponBook
             CouponBook.check_min_total(coupon_rule, subtotal)
-            discount = CouponBook.compute(coupon_rule, subtotal)
-            total = subtotal - discount
+            discount = CouponBook.compute(coupon_rule, total)
+            total = total - discount
             if total < 0:
                 total = Decimal(0)
             coupon_record = {"code": coupon_rule.get("code"),
@@ -1013,6 +1032,9 @@ class OrderOrchestrator:
                           "subtotal": _fmt(subtotal.quantize(Decimal("0.000001"))),
                           "discount": (coupon_record or {}).get("discount", "0"),
                           **({"coupon": coupon_record} if coupon_record else {}),
+                          **({"promo": promo_record} if promo_record else {}),
+                          **({"stock_reservation": stock_reservation}
+                             if stock_reservation else {}),
                           "currency": self._currency,
                           # 库存核对状态（change retail-loop-hardening）：零售单无仓库/批次
                           # 映射，不硬拦；如实标 unverified，不谎称已核。
@@ -1032,6 +1054,7 @@ class OrderOrchestrator:
                 "subtotal": _fmt(subtotal.quantize(Decimal("0.000001"))),
                 "discount": (coupon_record or {}).get("discount", "0"),
                 **({"coupon": coupon_record} if coupon_record else {}),
+                **({"promo": promo_record} if promo_record else {}),
                 "settlement_mode": "prepaid",
                 "payment_state": "awaiting_payment",
                 "stock_status": stock_status,

@@ -1,8 +1,8 @@
 {
  "schema": "erp-vertical-connector-pack/v1",
  "name": "农业溯源台账·页面集包",
- "version": "0.1.0",
- "description": "四端页面集骨架（UE/SE/SP/CP）：页面建在既有小程序底座，数据与 MCP 同源，确认门交互一致。",
+ "version": "0.2.0",
+ "description": "农业溯源录入页集：页面建在壹座 miniapp 底座，页面集 key 与服务端 `PUBLISHED_PAGESET_KEYS` 及客户端 registry 逐字一致（agriculture.entry）；匿名溯源页由 API 公开面提供，不在本包的页面集内。",
  "tags": [
   "ERP",
   "agriculture-traceability",
@@ -12,15 +12,16 @@
  "category": "facet",
  "pagesets": [
   {
-   "key": "agriculture-traceability-ue",
-   "target_end": "ue",
-   "title_zh": "UE 工作台",
-   "title_en": "UE console",
+   "key": "agriculture.entry",
+   "target_end": "miniapp",
+   "title_zh": "农业溯源录入",
+   "title_en": "Agriculture traceability entry",
    "pages": [
     "home",
-    "list",
-    "detail"
-   ]
+    "records",
+    "batches"
+   ],
+   "notes": "录入台账（播种/施肥/打药/采收/加工/出入库）与批次二维码；对外展示走匿名 `/shop/{tenant}/trace/{token}`，只回白名单字段"
   }
  ],
  "skills": [
@@ -38,6 +39,6 @@
  },
  "_casting": {
   "packDependencies": {},
-  "note": "骨架页面集包。"
+  "note": "页面集 key 与已上产客户端/服务端一致；改动须三处同改。"
  }
 }
