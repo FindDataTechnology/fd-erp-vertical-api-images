@@ -44,9 +44,9 @@ def test_paginates_until_has_next_page_is_false():
     assert [r["id"] for r in out["records"]] == ["a", "b", "c"]
     assert out["pages"] == 3
     # 第二页起带上一页的 endCursor
-    assert "after" not in calls[0]
-    assert calls[1]["after"] == "c0"
-    assert calls[2]["after"] == "c1"
+    assert "after" not in calls[0]["input"]
+    assert calls[1]["input"]["after"] == "c0"
+    assert calls[2]["input"]["after"] == "c1"
 
 
 def test_repeated_window_is_idempotent():
@@ -102,7 +102,7 @@ def test_shopify_adapter_uses_pagination():
     from fd_erp_vertical_templates.connectors import shopify
 
     def transport(method, url, headers, body):
-        idx = body.get("after")
+        idx = body["input"].get("after")
         if idx is None:
             return 200, {"data": {"orders": [{"id": "o1", "amount": "10"}],
                                   "pageInfo": {"hasNextPage": True,

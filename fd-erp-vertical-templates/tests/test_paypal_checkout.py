@@ -71,9 +71,9 @@ def test_create_goes_through_runtime_with_catalog_shape():
     assert out["approve_url"].startswith("https://www.paypal.com/")
     (path, body), = client.seen  # type: ignore[attr-defined]  # 只发生这一次调用
     assert path == "paypal.create_order"
-    assert body["connection"] == "paypal-default"
-    assert body["intent"] == "CAPTURE"
-    assert body["purchaseUnits"] == [{"referenceId": "SO-ABC1234567",
+    assert body["connectionName"] == "paypal-default"
+    assert body["input"]["intent"] == "CAPTURE"
+    assert body["input"]["purchaseUnits"] == [{"referenceId": "SO-ABC1234567",
                                       "amount": {"currencyCode": "USD",
                                                  "value": "99.00"}}]
 
@@ -88,7 +88,7 @@ def test_capture_returns_completed_and_capture_id():
     assert out["amount"] == "99.00" and out["currency"] == "USD"
     (path, body), = client.seen  # type: ignore[attr-defined]
     assert path == "paypal.capture_order"
-    assert body["orderId"] == "PAYPAL-ORDER-1"
+    assert body["input"]["orderId"] == "PAYPAL-ORDER-1"
 
 
 def test_describe_honestly_declares_no_live():

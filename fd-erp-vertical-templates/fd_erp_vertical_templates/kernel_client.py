@@ -157,6 +157,12 @@ class KernelClient(Protocol):
         """把已接受事件投影到对象数量面（幂等：同事件同维度不重复计数）。"""
         ...
 
+    def query_events(self, event_type: str | None = None, lane: str | None = None,
+                     status: str | None = None, producer: str | None = None,
+                     limit: int = 100, after_event_id: int = 0) -> dict[str, Any]:
+        """读事件流（读取面；completeness.declared_total 才是总数，不得当全量）。"""
+        ...
+
     def query_object_balance(self, object_type: str, object_key: str,
                              dimension: dict[str, Any] | None = None
                              ) -> dict[str, Any]:
@@ -386,8 +392,14 @@ class McpKernelClient:
             "object_key": object_key, "quantity_delta": quantity_delta,
             "unit": unit, "dimension": dimension})
 
-    def query_object_balance(self, object_type, object_key, dimension=None):
-        return self._call("query_object_balance", {
+    def query_events(self, event_type=None, lane=None, status=None,
+                     producer=None, limit=100, after_event_id=0):
+        return self._call("query_events", {
+            "event_type": event_type, "lane": lane, "status": status,
+            "producer": producer, "limit": limit,
+            "after_event_id": after_event_id})
+
+    def query_object_balance(self, object_type, object_key, dimension=None):        return self._call("query_object_balance", {
             "object_type": object_type, "object_key": object_key,
             "dimension": dimension})
 

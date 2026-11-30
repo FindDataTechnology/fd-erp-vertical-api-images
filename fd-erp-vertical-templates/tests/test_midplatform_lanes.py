@@ -71,10 +71,10 @@ def test_file_service_chain_matches_upstream_contract():
     assert rows[0]["id"] == "F1"
     (p1, b1), (p2, b2), (p3, b3) = client.seen  # type: ignore[attr-defined]
     assert p1 == "file-service.create_upload_url"
-    assert b1["owner"] == "erp:t:sp-invoice" and b1["sha256"] == "ab"
-    assert b1["size"] == 10 and b1["filename"] == "a.pdf"
-    assert p2 == "file-service.confirm_upload" and b2["file_id"] == "F1"
-    assert p3 == "file-service.list_files" and b3["owner"] == "erp:t:sp-invoice"
+    assert b1["input"]["owner"] == "erp:t:sp-invoice" and b1["input"]["sha256"] == "ab"
+    assert b1["input"]["size"] == 10 and b1["input"]["filename"] == "a.pdf"
+    assert p2 == "file-service.confirm_upload" and b2["input"]["file_id"] == "F1"
+    assert p3 == "file-service.list_files" and b3["input"]["owner"] == "erp:t:sp-invoice"
 
 
 def test_send_broadcast_passes_audience_and_returns_gateway_record():
@@ -89,8 +89,8 @@ def test_send_broadcast_passes_audience_and_returns_gateway_record():
     assert out["broadcast_id"] == "BC-1" and out["hit_count"] == 3
     (path, body), = client.seen  # type: ignore[attr-defined]
     assert path == "inapp-notify.send_broadcast"
-    assert body["audience"] == {"kind": "org", "id": "org-9"}
-    assert body["title"].startswith("对账单") and body["wake"] == "none"
+    assert body["input"]["audience"] == {"kind": "org", "id": "org-9"}
+    assert body["input"]["title"].startswith("对账单") and body["input"]["wake"] == "none"
 
 
 def test_describe_honestly_declares_no_live():

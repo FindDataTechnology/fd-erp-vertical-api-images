@@ -19,6 +19,28 @@ def test_shopify_without_runtime_honest(monkeypatch):
     assert "运行时" in ei.value.message
 
 
+def test_shopify_action_input_matches_provider_schema():
+    """动作入参按 provider schema 严格校验：只发动作自己声明的字段。
+
+    2026-11-30 真机实测：此前把 `shop`/`api_version` 塞进 list_orders 入参，
+    运行时以 additionalProperties 400 拒绝——这条车道从未对过 live 运行时。
+    """
+    sent = []
+
+    def transport(method, url, headers, body):
+        sent.append(body)
+        return 200, {"records": [], "data": {}}
+
+    from fd_erp_vertical_templates.runtime_client import RuntimeClient
+    reader = shopify.ShopifyStoreReader(
+        "s", "x.example", client=RuntimeClient("http://runtime.test", transport=transport))
+    reader.read_orders(since="2026-11-01")
+    assert set(sent[0]) == {"connectionName", "input"}, sent[0]
+    assert set(sent[0]["input"]) == {"query", "first"}, sent[0]["input"]
+    assert sent[0]["input"]["query"] == "updated_at:>='2026-11-01'"
+    assert "shop" not in sent[0]["input"] and "api_version" not in sent[0]["input"]
+
+
 def test_shopify_stable_id_deterministic():
     from fd_erp_vertical_templates.runtime_client import stable_id
     a = stable_id("s1", "order", "1001")

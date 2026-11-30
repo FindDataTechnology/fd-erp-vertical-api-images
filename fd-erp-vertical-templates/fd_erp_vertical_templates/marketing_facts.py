@@ -119,7 +119,9 @@ class ChannelPaidReader:
         out = []
         for r in rows:
             payload = r.get("raw") or r
-            status = str(r.get("status") or payload.get("financial_status") or "")
+            # Shopify 给的是 `PAID`（大写枚举）；大小写不能拿来判付款事实。
+            status = str(r.get("status") or payload.get("financial_status")
+                         or payload.get("displayFinancialStatus") or "").lower()
             if status != "paid":
                 continue
             order_id = str(r.get("id") or payload.get("id") or "")
@@ -147,6 +149,54 @@ class ChannelPaidReader:
         } for r in rows]
 
 
+#: 事件类型 → 定时读者名（chain-probes.json 的 reader.name）。读数是派生面：
+#: 「有代码」不算，「有读者且通电」才算——这里只如实并列两件事，不合成健康分。
+READER_FOR = {
+    "marketing.desk.conversation_closed": "fd-chatwoot-facts",
+    "marketing.channel.order_paid": "fd-channel-facts",
+}
+
+
+def _reader_state(probes_path: Any, name: str) -> str:
+    import json
+    from pathlib import Path
+    path = Path(probes_path)
+    if not path.is_file():
+        return "missing"
+    try:
+        body = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001 — 台账不可解析按「判不出」
+        return "unreadable"
+    hit = next((x for x in body.get("probes") or []
+                if (x.get("reader") or {}).get("name") == name), None)
+    return str(hit.get("state") or "unregistered") if hit else "unregistered"
+
+
+def fact_readout(kernel: Any, probes_path: Any) -> dict[str, Any]:
+    """派生读数：每个事实类型的「事件数 / 最后写入时刻 / 定时读者状态」。"""
+    out: dict[str, Any] = {}
+    for event_type, reader in READER_FOR.items():
+        item: dict[str, Any] = {"reader": reader,
+                                "reader_state": _reader_state(probes_path, reader),
+                                "count": None, "last_write": None}
+        try:
+            head = kernel.query_events(event_type=event_type, limit=1)
+            comp = head.get("completeness") or {}
+            item["count"] = int(comp.get("declared_total") or 0)
+            if item["count"]:
+                # 上限只取一条：用 watermark（该过滤下最大事件 id）回退一位拿最新那条，
+                # 不靠「读全量再取末条」——事件多了就是假成功。
+                tail = kernel.query_events(event_type=event_type, limit=1,
+                                           after_event_id=max(int(comp.get("watermark") or 0) - 1, 0))
+                rows = tail.get("data") or []
+                if rows:
+                    item["last_write"] = rows[-1].get("occurred_at")
+        except Exception as exc:  # noqa: BLE001 — 读不到就如实标错误，不填零
+            item["error"] = f"{type(exc).__name__}: {exc}"
+        out[event_type] = item
+    return out
+
+
 def ingest(kernel: Any, events: list[dict[str, Any]]) -> dict[str, Any]:
     """逐条导入车道写入；返回计数与错误（不吞错）。"""
     written = duplicates = 0
@@ -171,14 +221,28 @@ def ingest(kernel: Any, events: list[dict[str, Any]]) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     import argparse
     import json
+    from pathlib import Path
     ap = argparse.ArgumentParser(description="营销事实生产适配器")
-    ap.add_argument("kind", choices=["chatwoot", "channels"])
+    ap.add_argument("kind", choices=["chatwoot", "channels", "status"])
     ap.add_argument("--since", default="")
+    ap.add_argument("--probes", default=str(Path(__file__).resolve().parents[2]
+                                            / "fd-infra-deploy" / "tools" / "chain-probes.json"))
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args(argv)
 
     from .kernel_client import McpKernelClient
+    kernel = McpKernelClient(
+        url=os.environ.get("ERP_KERNEL_URL", ""),
+        tenant_id=os.environ.get("ERP_TENANT_ID", ""),
+        token=os.environ.get("ERP_KERNEL_TOKEN") or None)
+
+    if a.kind == "status":
+        # 普查读者：跑完即 0（读数自身带错误，不把业务达标塞进退出码）。
+        print(json.dumps({"ok": True, "event_types": fact_readout(kernel, a.probes)},
+                         ensure_ascii=False))
+        return OK
+
     try:
         if a.kind == "chatwoot":
             reader = ChatwootClosedReader(
@@ -203,10 +267,6 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({"ok": True, "dry_run": True, "events": events},
                          ensure_ascii=False))
         return OK
-    kernel = McpKernelClient(
-        url=os.environ.get("ERP_KERNEL_URL", ""),
-        tenant_id=os.environ.get("ERP_TENANT_ID", ""),
-        token=os.environ.get("ERP_KERNEL_TOKEN") or None)
     out = ingest(kernel, events)
     print(json.dumps({"ok": not out["errors"], **out}, ensure_ascii=False))
     return OK if not out["errors"] else BROKEN

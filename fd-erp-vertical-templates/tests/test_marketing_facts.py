@@ -42,6 +42,20 @@ def test_channel_filters_paid_only():
     assert events[0]["payload"]["amount"] == "250"
 
 
+def test_channel_accepts_shopify_uppercase_paid():
+    """真实 Shopify 记录给 `PAID`（大写）；按小写比较是唯一能同时吃两种形态的口径。"""
+    class _Upper:
+        def read_orders(self, since=None):
+            return [{"id": "gid://shopify/Order/1", "status": "PAID",
+                     "amount": "2629.95", "currency": "USD",
+                     "occurred_at": "2026-11-24T14:43:40Z"}]
+
+    events = mf.ChannelPaidReader("s", reader=_Upper()).events(
+        mf.ChannelPaidReader("s", reader=_Upper()).paid())
+    assert len(events) == 1
+    assert events[0]["payload"]["amount"] == "2629.95"
+
+
 class _Kernel:
     def __init__(self):
         self.calls = []
@@ -71,3 +85,60 @@ def test_ingest_counts_duplicates_and_errors():
     out = mf.ingest(k, events)
     assert out["written"] == 1 and out["duplicates"] == 1
     assert out["errors"] and out["errors"][0]["stable_id"] == "bad"
+
+
+class _ReadKernel:
+    """只实现读取面：按 event_type 回预置计数与最新一条。"""
+
+    def __init__(self, rows=None, fail=()):
+        self.rows = rows or {}
+        self.fail = set(fail)
+
+    def query_events(self, event_type=None, lane=None, status=None,
+                     producer=None, limit=100, after_event_id=0):
+        if event_type in self.fail:
+            raise RuntimeError("kernel down")
+        total, last = self.rows.get(event_type, (0, None))
+        if after_event_id:
+            return {"data": [{"occurred_at": last}] if last else [],
+                    "completeness": {"declared_total": total, "watermark": total}}
+        return {"data": [],
+                "completeness": {"declared_total": total, "watermark": total}}
+
+
+def _probes(tmp_path, state):
+    import json
+    p = tmp_path / "chain-probes.json"
+    p.write_text(json.dumps({"probes": [
+        {"reader": {"name": "fd-chatwoot-facts"}, "state": state},
+    ]}), encoding="utf-8")
+    return p
+
+
+def test_readout_reports_count_last_write_and_reader_state(tmp_path):
+    k = _ReadKernel({"marketing.desk.conversation_closed": (2, "2026-11-30T10:00:00Z")})
+    out = mf.fact_readout(k, _probes(tmp_path, "electrified"))
+    desk = out["marketing.desk.conversation_closed"]
+    assert desk["count"] == 2
+    assert desk["last_write"] == "2026-11-30T10:00:00Z"
+    assert desk["reader_state"] == "electrified"
+    # 未登记的读者：如实 unregistered，不填成 electrified
+    assert out["marketing.channel.order_paid"]["reader_state"] == "unregistered"
+    assert out["marketing.channel.order_paid"]["count"] == 0
+    assert out["marketing.channel.order_paid"]["last_write"] is None
+
+
+def test_readout_marks_probe_only_and_missing_ledger(tmp_path):
+    k = _ReadKernel()
+    out = mf.fact_readout(k, _probes(tmp_path, "probe_only"))
+    assert out["marketing.desk.conversation_closed"]["reader_state"] == "probe_only"
+    missing = mf.fact_readout(k, tmp_path / "nope.json")
+    assert missing["marketing.desk.conversation_closed"]["reader_state"] == "missing"
+
+
+def test_readout_records_kernel_error_instead_of_zero(tmp_path):
+    k = _ReadKernel(fail={"marketing.desk.conversation_closed"})
+    out = mf.fact_readout(k, _probes(tmp_path, "electrified"))
+    desk = out["marketing.desk.conversation_closed"]
+    assert desk["count"] is None and desk["last_write"] is None
+    assert "kernel down" in desk["error"]

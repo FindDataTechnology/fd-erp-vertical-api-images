@@ -23,6 +23,14 @@ from .errors import TemplateError
 
 #: 默认运行时地址的环境变量名（部署面配置，非凭证）。
 DEFAULT_BASE_URL_ENV = "ERP_CONNECTOR_BASE_URL"
+#: 运行时鉴权令牌的环境变量名（部署面配置）。TENANCY=oidc 的部署里，admin token
+#: 只开 `/api/*` 管理面；`/v1/actions/*` 归租户面，必须带租户会话或 PAT。模板层
+#: 是服务身份，故走 **service PAT**（`oct_`，管理面铸发的服务令牌），并配
+#: `ERP_CONNECTOR_ACTOR_SUB` 指定它代哪位已登记身份行使（service OBO）。
+TOKEN_ENV = "ERP_CONNECTOR_TOKEN"
+ACTOR_ENV = "ERP_CONNECTOR_ACTOR_SUB"
+#: service OBO 的身份头（与运行时 `actorHeaderName` 一字不差）。
+ACTOR_HEADER = "x-oo-connector-actor-sub"
 #: 默认超时（秒）。商家后台普遍慢，但超过这个数说明链路有问题。
 DEFAULT_TIMEOUT = 15.0
 
@@ -67,11 +75,24 @@ class RuntimeClient:
 
     def __init__(self, base_url: str | None = None, *, timeout: float = DEFAULT_TIMEOUT,
                  transport: Transport | None = None,
-                 base_url_env: str = DEFAULT_BASE_URL_ENV):
+                 base_url_env: str = DEFAULT_BASE_URL_ENV,
+                 token: str | None = None,
+                 actor_sub: str | None = None):
         self._base_url = (base_url or os.environ.get(base_url_env, "")).rstrip("/")
         self._timeout = timeout
         self._transport = transport
         self._base_url_env = base_url_env
+        self._token = (token or os.environ.get(TOKEN_ENV, "")).strip()
+        self._actor_sub = (actor_sub or os.environ.get(ACTOR_ENV, "")).strip()
+
+    def _auth_headers(self) -> dict[str, str]:
+        """鉴权头：只在配置了令牌时带；未配置保持原样（单测/演示逐字节不变）。"""
+        if not self._token:
+            return {}
+        headers = {"Authorization": f"Bearer {self._token}"}
+        if self._actor_sub:
+            headers[ACTOR_HEADER] = self._actor_sub
+        return headers
 
     # ---- 目标 ----
 
@@ -96,9 +117,12 @@ class RuntimeClient:
         完整查询串（错误是最容易漏凭据的地方）。
         """
         url = self._url(ref)
-        body = dict(payload or {})
-        body.setdefault("connection", ref.connection)
-        headers = {"Content-Type": "application/json"}
+        # 运行时封套：动作入参在 `input` 里，连接别名是顶层 `connectionName`
+        # （`src/server/connect-server.ts#createRuntimeActionRun`：`body.input ?? {}`
+        # + `readConnectionName(body)`）。此前把入参平铺在顶层，运行时读到的是
+        # **空入参**——每一步都「成功」但 SQL/GraphQL 变量全缺，2026-11-30 真机撞到。
+        body = {"connectionName": ref.connection, "input": dict(payload or {})}
+        headers = {"Content-Type": "application/json", **self._auth_headers()}
         try:
             status, payload_out = self._send("POST", url, headers, body)
         except TemplateError:
@@ -319,6 +343,15 @@ def _merge_page_data(pages: list[dict[str, Any]]) -> dict[str, Any]:
     return merged
 
 
+def _first(record: dict[str, Any], *keys: str) -> Any:
+    """按顺序取第一个非空值（provider 字段名各有别名）。"""
+    for key in keys:
+        value = record.get(key)
+        if value not in (None, ""):
+            return value
+    return None
+
+
 def normalize_record(record: dict[str, Any], *, store: str, domain: str,
                      source_ref: str, default_currency: str = "CNY",
                      extra_raw: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -343,13 +376,17 @@ def normalize_record(record: dict[str, Any], *, store: str, domain: str,
         if record.get(key) is not None:
             raw[key] = record[key]
     raw.update(extra_raw or {})
+    # 字段别名是各 provider 自己的驼峰名（Shopify 订单 totalAmount/totalCurrencyCode/
+    # displayFinancialStatus、payout issuedAt 等）。不认它们就会把真金额读成 0、
+    # 把状态读成 posted——「跑通但数字全错」比报错更贵（2026-11-30 真机撞到）。
     return {
         "stable_id": stable_id(store, domain, raw_id),
-        "amount": str(record.get("amount") or record.get("total") or "0"),
-        "currency": str(record.get("currency") or default_currency),
-        "status": str(record.get("status") or "posted"),
-        "occurred_at": record.get("occurred_at") or record.get("date")
-        or record.get("created_at"),
+        "amount": str(_first(record, "amount", "total", "totalAmount") or "0"),
+        "currency": str(_first(record, "currency", "currencyCode",
+                               "totalCurrencyCode") or default_currency),
+        "status": str(_first(record, "status", "displayFinancialStatus") or "posted"),
+        "occurred_at": _first(record, "occurred_at", "date", "created_at",
+                              "createdAt", "issuedAt"),
         "source_ref": f"{source_ref}:{raw_id}",
         "raw": raw,
     }

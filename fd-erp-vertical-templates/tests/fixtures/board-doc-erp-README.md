@@ -122,6 +122,5 @@
 - `registry.snapshot`：未测——未测量（测量：无测量时刻）
 - 缺口 `unionpay-no-provider`：银联收款渠道（结算流水只读）（责任仓 open-connector-mt）——对外标注不可用
 - 缺口 `wms-no-provider`：客户 WMS（库存快照只读，角色绑定 wms）（责任仓 open-connector-mt）——对外标注不可用
-- 缺口 `chatwoot-facts-not-wired`：客服会话事实回流（Chatwoot 会话关闭 → 事件层 marketing.desk.conversation_closed）（责任仓 paas）——对外标注不可用
 - 缺口 `channel-order-facts-not-wired`：渠道订单付款事实回流（Shopify admin / 国内电商只读面 → 事件层 marketing.channel.order_paid）（责任仓 open-connector-mt）——对外标注不可用
 <!-- claim-gate:end:release-status -->

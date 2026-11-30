@@ -51,9 +51,35 @@ def test_call_posts_action_path_with_connection_alias():
                       {"since": "2026-11-01"})
     assert calls[0]["method"] == "POST"
     assert calls[0]["url"].endswith("/v1/actions/shopify_admin.list_orders")
-    assert calls[0]["body"]["connection"] == "conn-a"
-    assert calls[0]["body"]["since"] == "2026-11-01"
+    # 运行时封套：入参在 input 里，连接别名是顶层 connectionName
+    # （平铺会被运行时当成空入参——2026-11-30 真机撞到）。
+    assert calls[0]["body"]["connectionName"] == "conn-a"
+    assert calls[0]["body"]["input"] == {"since": "2026-11-01"}
+    assert "connection" not in calls[0]["body"]
     assert out["records"] == [{"id": "o1", "amount": "10"}]
+
+
+def test_tenant_pat_and_actor_headers_only_when_configured():
+    """TENANCY=oidc 的运行时只认租户会话/PAT：模板层用 service PAT + OBO 身份头。
+
+    未配置时逐字节保持原样（既有部署与单测不受影响），配置后才发两个头。
+    """
+    plain, plain_calls = _client()
+    plain.call(ActionRef("shopify_admin", "list_orders", "default"))
+    assert "Authorization" not in plain_calls[0]["headers"]
+    assert "x-oo-connector-actor-sub" not in plain_calls[0]["headers"]
+
+    calls = []
+
+    def transport(method, url, headers, body_in):
+        calls.append(headers)
+        return 200, {"records": []}
+
+    client = RuntimeClient("http://runtime.test", transport=transport,
+                           token="oct_test", actor_sub="pih8r05mwh8w")
+    client.call(ActionRef("shopify_admin", "list_orders", "default"))
+    assert calls[0]["Authorization"] == "Bearer oct_test"
+    assert calls[0]["x-oo-connector-actor-sub"] == "pih8r05mwh8w"
 
 
 def test_401_is_auth_failed_not_not_wired():
@@ -114,6 +140,20 @@ def test_probe_returns_action_set_or_empty():
 
 
 # ---- 归一化 ----
+
+
+def test_normalize_reads_provider_camel_case_aliases():
+    """provider 自己的字段名（Shopify 订单 totalAmount/displayFinancialStatus…）
+    必须被认出来，否则真金额读成 0、真状态读成 posted。"""
+    row = normalize_record(
+        {"id": "gid://shopify/Order/1", "totalAmount": "2629.95",
+         "totalCurrencyCode": "USD", "displayFinancialStatus": "PAID",
+         "createdAt": "2026-11-24T14:43:40Z"},
+        store="s", domain="shopify:orders", source_ref="shopify:s:order")
+    assert row["amount"] == "2629.95"
+    assert row["currency"] == "USD"
+    assert row["status"] == "PAID"
+    assert row["occurred_at"] == "2026-11-24T14:43:40Z"
 
 
 def test_normalize_requires_stable_id():
