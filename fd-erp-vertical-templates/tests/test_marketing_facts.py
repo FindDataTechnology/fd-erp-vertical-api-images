@@ -101,11 +101,10 @@ class _ReadKernel:
         # 读数只算 accepted：冲正过的事实不进计数（与内核 status 过滤同口径）。
         assert status == "accepted", status
         total, last = self.rows.get(event_type, (0, None))
-        if after_event_id:
-            return {"data": [{"occurred_at": last}] if last else [],
-                    "completeness": {"declared_total": total, "watermark": total}}
-        return {"data": [],
-                "completeness": {"declared_total": total, "watermark": total}}
+        rows = [{"event_id": i + 1, "occurred_at": last} for i in range(total)]
+        return {"data": rows,
+                "completeness": {"declared_total": total, "watermark": total,
+                                 "truncated": False}}
 
 
 def _probes(tmp_path, state):
@@ -144,3 +143,20 @@ def test_readout_records_kernel_error_instead_of_zero(tmp_path):
     desk = out["marketing.desk.conversation_closed"]
     assert desk["count"] is None and desk["last_write"] is None
     assert "kernel down" in desk["error"]
+
+
+def test_readout_does_not_count_reversal_events(tmp_path):
+    """冲正事件也是 accepted，但它是「撤销」不是新事实：计数只算现存事实。"""
+    class _K:
+        def query_events(self, **kw):
+            return {"data": [
+                {"event_id": 2, "occurred_at": "2026-11-24T14:00:00Z",
+                 "stable_id": "old"},
+                {"event_id": 22, "occurred_at": "2026-11-24T14:43:40Z",
+                 "stable_id": "rev", "reversal_of": "old"},
+            ], "completeness": {"declared_total": 2, "watermark": 22,
+                                "truncated": False}}
+
+    out = mf.fact_readout(_K(), tmp_path / "none.json")
+    assert out["marketing.channel.order_paid"]["count"] == 1
+    assert out["marketing.channel.order_paid"]["last_write"] == "2026-11-24T14:00:00Z"

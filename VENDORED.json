@@ -1,8 +1,8 @@
 {
   "purpose": "fd-erp-vertical-api 出片快照源：三包同级",
   "components": {
-    "fd-erp-vertical-api": "6d098fbf151d0396979e492610b959dbdd653de6",
-    "fd-erp-vertical-templates": "9b7c041ef611ce486711eea56eb3933d9b221f61",
+    "fd-erp-vertical-api": "276a5eaabd9deb99ed19911685f99fbfc48d58ec",
+    "fd-erp-vertical-templates": "a58e333dfe8abc77ee2f1fa76099076c9d1ffbb5",
     "fd-shop-directory": "cffbd8f5d0c47843148d629826938c7f0ceba224"
   },
   "root_scripts": "scripts/ci-smoke.sh 根副本"

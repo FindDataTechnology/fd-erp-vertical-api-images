@@ -193,8 +193,11 @@ def test_connector_package_has_no_vendor_urls():
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
+            # 裸协议前缀不是地址（`s.startswith("https://")` 这类校验），
+            # 只有「协议 + 主机」才是硬编码的厂商地址。
             if isinstance(node, ast.Constant) and isinstance(node.value, str) \
-                    and node.value.startswith(("http://", "https://")):
+                    and node.value.startswith(("http://", "https://")) \
+                    and node.value.rstrip("/") not in ("http:", "https:"):
                 offenders.append(f"{path.relative_to(pkg)}:{node.value}")
     assert offenders == [], f"模板层出现硬地址（应经运行时动作）：{offenders}"
 

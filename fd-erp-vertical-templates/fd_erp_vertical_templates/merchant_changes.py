@@ -103,7 +103,8 @@ class ChangeStore:
         self._save(rows)
         return target
 
-    def discard(self, change_id: str, *, decided_by: str = "owner") -> dict[str, Any]:
+    def discard(self, change_id: str, *, decided_by: str = "owner",
+                reason: str | None = None) -> dict[str, Any]:
         rows = self._load()
         target = next((r for r in rows if r.get("id") == change_id), None)
         if target is None:
@@ -113,6 +114,8 @@ class ChangeStore:
                                 f"变更不是待审批状态（当前 {target.get('status')}）")
         target["status"] = "discarded"
         target["discarded_by"] = decided_by
+        if reason:
+            target["reason"] = str(reason)
         self._save(rows)
         return target
 
@@ -207,14 +210,25 @@ class ChangeStore:
             name = str(it["name"] or "").strip()
             if not name:
                 raise TemplateError("INVALID_ARGUMENT", "商品名 name 不能为空")
+            if len(name) > 200:
+                raise TemplateError("INVALID_ARGUMENT", "商品名 name 超过 200 字")
             out["name"] = name
         if "description" in it:
-            out["description"] = str(it["description"] or "")
+            desc = str(it["description"] or "")
+            if len(desc) > 5000:
+                raise TemplateError("INVALID_ARGUMENT", "详情 description 超过 5000 字")
+            low = desc.lower()
+            if "<script" in low or "javascript:" in low:
+                raise TemplateError("INVALID_ARGUMENT",
+                                    "详情含脚本字样，已拒绝（富文本请用 Markdown）")
+            out["description"] = desc
         if "specs" in it:
             specs = it["specs"]
             if not isinstance(specs, dict):
                 raise TemplateError("INVALID_ARGUMENT", "specs 须为键值对象")
             out["specs"] = {str(k): str(v) for k, v in specs.items()}
+            if len(out["specs"]) > 50:
+                raise TemplateError("INVALID_ARGUMENT", "规格条目超过 50")
         if "variants" in it:
             vs = it["variants"]
             if not isinstance(vs, list):
@@ -241,6 +255,8 @@ class ChangeStore:
                         raise TemplateError("INVALID_ARGUMENT", "变体价格须 > 0")
                     row["price"] = str(v["price"])
                 arr.append(row)
+            if len(arr) > 50:
+                raise TemplateError("INVALID_ARGUMENT", "变体数量超过 50")
             out["variants"] = arr
         if "images" in it:
             imgs = it["images"]
@@ -257,6 +273,8 @@ class ChangeStore:
                         "INVALID_ARGUMENT",
                         f"图片须为 http(s) URL 或站内绝对路径：{s!r}")
                 arr.append(s)
+            if len(arr) > 12:
+                raise TemplateError("INVALID_ARGUMENT", "图片数量超过 12")
             out["images"] = arr
         if not out:
             raise TemplateError("INVALID_ARGUMENT", "内容变更无可写字段")
@@ -277,5 +295,6 @@ class ChangeStore:
                                        requested_by=f"merchant:{decided_by}")
             master.confirm_request(req["request_id"], decided_by=decided_by)
             results.append({"product_code": it["product_code"],
-                            "fields": sorted(changes)})
+                            "fields": sorted(changes),
+                            "reviewed_by": decided_by})
         return results

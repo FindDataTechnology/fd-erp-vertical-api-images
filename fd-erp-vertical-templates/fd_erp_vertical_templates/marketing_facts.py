@@ -173,27 +173,27 @@ def _reader_state(probes_path: Any, name: str) -> str:
 
 
 def fact_readout(kernel: Any, probes_path: Any) -> dict[str, Any]:
-    """派生读数：每个事实类型的「事件数 / 最后写入时刻 / 定时读者状态」。"""
+    """派生读数：每个事实类型的「事件数 / 最后写入时刻 / 定时读者状态」。
+
+    计数只算**现存事实**：冲正事件本身也是 accepted，但它是「撤销」不是「一条新事实」，
+    把它算进去会让一个被冲正的订单读成两条（2026-11-30 生产实测）。
+    """
     out: dict[str, Any] = {}
     for event_type, reader in READER_FOR.items():
         item: dict[str, Any] = {"reader": reader,
                                 "reader_state": _reader_state(probes_path, reader),
-                                "count": None, "last_write": None}
+                                "count": None, "last_write": None,
+                                "count_complete": True}
         try:
-            # 只算 accepted：冲正过的事实仍是历史，但读数不该把它当现存事实。
             head = kernel.query_events(event_type=event_type, status="accepted",
-                                       limit=1)
+                                       limit=500)
             comp = head.get("completeness") or {}
-            item["count"] = int(comp.get("declared_total") or 0)
-            if item["count"]:
-                # 上限只取一条：用 watermark（该过滤下最大事件 id）回退一位拿最新那条，
-                # 不靠「读全量再取末条」——事件多了就是假成功。
-                tail = kernel.query_events(event_type=event_type, status="accepted",
-                                           limit=1,
-                                           after_event_id=max(int(comp.get("watermark") or 0) - 1, 0))
-                rows = tail.get("data") or []
-                if rows:
-                    item["last_write"] = rows[-1].get("occurred_at")
+            rows = [r for r in (head.get("data") or []) if not r.get("reversal_of")]
+            item["count"] = len(rows)
+            item["count_complete"] = not comp.get("truncated", False)
+            if rows:
+                item["last_write"] = max(
+                    (r.get("occurred_at") or "" for r in rows), default=None) or None
         except Exception as exc:  # noqa: BLE001 — 读不到就如实标错误，不填零
             item["error"] = f"{type(exc).__name__}: {exc}"
         out[event_type] = item
