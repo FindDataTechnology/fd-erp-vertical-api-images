@@ -31,6 +31,10 @@ class ShopProfile:
                "hours": hours if isinstance(hours, dict) else None}
         for k in ("about", "shipping_policy", "returns_policy"):
             out[k] = str(doc.get(k) or "")
+        out["shipping_fee"] = str(doc.get("shipping_fee") or "0")
+        out["free_shipping_over"] = (str(doc.get("free_shipping_over"))
+                                     if doc.get("free_shipping_over") not in (None, "")
+                                     else None)
         return out
 
     @staticmethod
@@ -89,6 +93,28 @@ class ShopProfile:
             cur["announcement"] = text
         if hours is not None:
             cur["hours"] = self._parse_hours(hours)
+        if "shipping_fee" in kwargs:
+            from decimal import Decimal, InvalidOperation
+            try:
+                fee = Decimal(str(kwargs["shipping_fee"] or "0"))
+            except (InvalidOperation, TypeError) as exc:
+                raise TemplateError("INVALID_ARGUMENT", "运费非法") from exc
+            if fee < 0:
+                raise TemplateError("INVALID_ARGUMENT", "运费须 ≥ 0")
+            cur["shipping_fee"] = str(fee)
+        if "free_shipping_over" in kwargs:
+            from decimal import Decimal, InvalidOperation
+            val = kwargs["free_shipping_over"]
+            if val in (None, ""):
+                cur["free_shipping_over"] = None
+            else:
+                try:
+                    th = Decimal(str(val))
+                except (InvalidOperation, TypeError) as exc:
+                    raise TemplateError("INVALID_ARGUMENT", "包邮门槛非法") from exc
+                if th < 0:
+                    raise TemplateError("INVALID_ARGUMENT", "包邮门槛须 ≥ 0")
+                cur["free_shipping_over"] = str(th)
         for k in ("about", "shipping_policy", "returns_policy"):
             if k in kwargs:
                 text = str(kwargs[k] or "").strip()

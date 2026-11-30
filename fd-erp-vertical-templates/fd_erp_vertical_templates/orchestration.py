@@ -835,6 +835,7 @@ class OrderOrchestrator:
                              promo_rules: list[dict[str, Any]] | None = None,
                              stock_reservation: dict[str, Any] | None = None,
                              buyer_note: str | None = None,
+                             shipping_rule: dict[str, Any] | None = None,
                              stock_status: str = "unverified") -> dict[str, Any]:
         """零售预付单受理（change establish-ai-native-ecommerce-stack 0.7/0.8）。
 
@@ -990,6 +991,22 @@ class OrderOrchestrator:
                              "kind": coupon_rule.get("kind"),
                              "value": coupon_rule.get("value"),
                              "discount": _fmt(discount)}
+        shipping_fee = Decimal(0)
+        if shipping_rule:
+            try:
+                fee = Decimal(str(shipping_rule.get("fee") or 0))
+            except (InvalidOperation, TypeError):
+                fee = Decimal(0)
+            free_over = shipping_rule.get("free_over")
+            if free_over not in (None, ""):
+                try:
+                    if subtotal >= Decimal(str(free_over)):
+                        fee = Decimal(0)
+                except (InvalidOperation, TypeError):
+                    pass
+            if fee > 0:
+                shipping_fee = fee
+                total += fee
         amount = _fmt(total.quantize(Decimal("0.000001")))
 
         # ---- 1.5) 委托预算闸（agent 自主下单时唯一的上限）----
@@ -1032,6 +1049,8 @@ class OrderOrchestrator:
                           "amount_total": amount,
                           "subtotal": _fmt(subtotal.quantize(Decimal("0.000001"))),
                           "discount": (coupon_record or {}).get("discount", "0"),
+                "shipping_fee": _fmt(shipping_fee),
+                          "shipping_fee": _fmt(shipping_fee),
                           **({"coupon": coupon_record} if coupon_record else {}),
                           **({"promo": promo_record} if promo_record else {}),
                           **({"stock_reservation": stock_reservation}
@@ -1055,6 +1074,7 @@ class OrderOrchestrator:
                 "amount_total": amount, "currency": self._currency,
                 "subtotal": _fmt(subtotal.quantize(Decimal("0.000001"))),
                 "discount": (coupon_record or {}).get("discount", "0"),
+                "shipping_fee": _fmt(shipping_fee),
                 **({"coupon": coupon_record} if coupon_record else {}),
                 **({"promo": promo_record} if promo_record else {}),
                 "settlement_mode": "prepaid",
