@@ -47,7 +47,7 @@ class ReviewBook:
         os.replace(tmp, self._path)
 
     def add(self, product_code: str, rating: Any, text: str = "",
-            image: str = "") -> dict[str, Any]:
+            image: str = "", images: list[str] | None = None) -> dict[str, Any]:
         code = str(product_code or "").strip()
         if not code:
             raise TemplateError("INVALID_ARGUMENT", "评价缺商品编码")
@@ -58,12 +58,23 @@ class ReviewBook:
         if r < 1 or r > 5:
             raise TemplateError("INVALID_ARGUMENT", "评分须为 1-5")
         body = str(text or "").strip()[:500]
-        img = str(image or "").strip()[:500]
-        if img and not (img.startswith("http://") or img.startswith("https://")
-                        or img.startswith("/")):
-            raise TemplateError("INVALID_ARGUMENT", "评价图片须为 http(s) URL 或站内路径")
+        raw_imgs = list(images or [])
+        if image and not raw_imgs:
+            raw_imgs = [image]
+        out_imgs = []
+        for u in raw_imgs:
+            s2 = str(u or "").strip()[:500]
+            if not s2:
+                continue
+            if not (s2.startswith("http://") or s2.startswith("https://")
+                    or s2.startswith("/")):
+                raise TemplateError("INVALID_ARGUMENT", "评价图片须为 http(s) URL 或站内路径")
+            out_imgs.append(s2)
+        if len(out_imgs) > 3:
+            raise TemplateError("INVALID_ARGUMENT", "评价图片最多 3 张")
         rec = {"id": "RV-" + uuid.uuid4().hex[:10].upper(), "product_code": code,
-               "rating": r, "text": body, "status": "pending", "image": img or None,
+               "rating": r, "text": body, "status": "pending",
+               "images": out_imgs, "image": (out_imgs[0] if out_imgs else None),
                "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         with self._locked() as rows:
             rows.append(rec)
