@@ -7,33 +7,37 @@
    "id": "unionpay-no-provider",
    "capability": "银联收款渠道（结算流水只读）",
    "responsible_repo": "open-connector-mt",
-   "blocking": "目录无 unionpay provider；模板层只能声明角色/真 id，不得以自建 HTTP 适配补齐（ADR 0002）",
-   "status": "open",
-   "fix": "在 open-connector-mt 按 SDK/definition 流程新增 unionpay provider（auth 用 custom_credential，首版 read 账单下载 + trigger 回调记录），刷新 connector-status.json；anchor 客户有银联需求才立项",
+   "blocking": "已解除：目录新增只读 `unionpay` provider（`download_settlement_bill` / `query_transaction`），凭证 custom_credential（商户号+签名证书+验签证书），网关为代码字面量（ADR 0002）。",
+   "status": "resolved",
+   "fix": "已解除。live 验收仍需真实商户凭证：配好连接后跑一次清算日账单下载，记入 connector-live-acceptance.json。",
    "detect": {
     "kind": "catalog_provider",
     "provider": "unionpay"
    },
    "evidence": [
-    "open-connector-mt/catalog/apps（无 unionpay.json）",
-    "templates/supply-chain/connector-pack/pack.json#connector_bindings payments-merchant"
-   ]
+    "open-connector-mt/src/providers/unionpay/{definition,actions,runtime,executors}.ts",
+    "open-connector-mt/src/providers/unionpay/executors.test.ts（11 例：签名/验签/CSV/zip 拒收）",
+    "open-connector-mt/catalog/apps/unionpay.json（generate:catalog 产出）"
+   ],
+   "resolved_at": "2026-11-30"
   },
   {
    "id": "wms-no-provider",
    "capability": "客户 WMS（库存快照只读，角色绑定 wms）",
    "responsible_repo": "open-connector-mt",
-   "blocking": "目录无任何可映射到角色 wms 的 provider，角色候选集为空 → 安装该角色绑定被阻断（bindings.py）",
-   "status": "open",
-   "fix": "品牌由锚点客户确定后按 open-connector-mt 流程新增 provider 与角色映射；骨架契约见 open-connector-mt/docs/（WMS 角色）",
+   "blocking": "已解除：目录新增开源 WMS provider `openboxes`（`list_locations` / `list_stock_on_hand`，只读），角色 `wms` 的候选集不再为空（connector-status 由角色词表的实现点名表派生）。",
+   "status": "resolved",
+   "fix": "已解除。客户仍可继续在自己的连接器里选别家 WMS；`openboxes` 是目录里第一个可点选的实名实现。live 验收仍需真实实例（记 connector-live-acceptance.json）。",
    "detect": {
     "kind": "role_candidates",
     "role": "wms"
    },
    "evidence": [
-    "connector-status.json#role_bindings[wms].candidates = []",
-    "templates/supply-chain/connector-pack/pack.json#connector_bindings wms-snapshot"
-   ]
+    "open-connector-mt/src/providers/openboxes/{definition,actions,runtime,executors}.ts",
+    "open-connector-mt/src/providers/openboxes/executors.test.ts",
+    "connector-status.json#role_bindings[wms].candidates = [openboxes]"
+   ],
+   "resolved_at": "2026-11-30"
   },
   {
    "id": "payments-not-wired",

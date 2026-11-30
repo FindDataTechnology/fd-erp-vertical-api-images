@@ -67,13 +67,24 @@ def test_payment_provider_has_catalog_and_tests_but_no_live(derived):
     assert item["missing"] == ["live"]
 
 
-@pytest.mark.parametrize("role", ["wms", "pos", "cn-commerce", "supplier-portal", "carrier-portal"])
+@pytest.mark.parametrize("role", ["pos", "cn-commerce", "supplier-portal", "carrier-portal"])
 def test_role_binding_has_no_catalog_candidate_and_blocks_install(derived, role):
-    """角色绑定：目录无同名 provider → 候选集空且安装被阻断（不做品牌猜测）。"""
+    """角色绑定：目录无该角色的实名实现 → 候选集空且安装被阻断（不做品牌猜测）。"""
     entry = next(r for r in derived["role_bindings"] if r["role"] == role)
     assert entry["candidates"] == []
     assert entry["install_blocked"] is True
     assert entry["reason"]
+
+
+def test_wms_role_has_a_catalog_candidate_after_openboxes(derived):
+    """wms 角色已有实名实现（openboxes），候选集不得再恒空。
+
+    2026-11-30 修的是派生根因：候选集此前只认「与角色同名」的 provider，而目录
+    永远不会有叫 `wms` 的 service id ⇒ 这条缺口只能靠改代码关掉。
+    """
+    entry = next(r for r in derived["role_bindings"] if r["role"] == "wms")
+    assert entry["candidates"] == ["openboxes"]
+    assert entry["install_blocked"] is False
 
 
 def test_live_claim_without_evidence_is_rejected(mod, tmp_path, monkeypatch):

@@ -422,9 +422,11 @@
       "binding_keys": [
         "supply-chain/wms-snapshot"
       ],
-      "candidates": [],
-      "install_blocked": true,
-      "reason": "目录无该角色可用 provider；由客户在连接器里选定实际品牌后按其流程新增",
+      "candidates": [
+        "openboxes"
+      ],
+      "install_blocked": false,
+      "reason": "目录已有该角色 provider",
       "role": "wms",
       "templates": [
         "supply-chain"

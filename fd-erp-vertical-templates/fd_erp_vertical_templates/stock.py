@@ -1,0 +1,126 @@
+"""商家自管可售库存（change merchant-managed-stock）。
+
+不接 ERP 仓库台账：商家直接给商品（或变体）设可售数量；下单时按行**原子预占**（fcntl 文件锁
+做读改写），不足即拒，防超卖。取消回补。未跟踪的商品视为库存未知（读面 null，下单 unverified）。
+
+存储：data_dir/stock-<tenant>.json，键 `code` 或 `code::variant`，值非负整数。
+shortcut: flock 只在本机/单副本 PVC 上跨进程有效；多副本需共享锁。
+"""
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterator
+
+from .errors import TemplateError
+
+
+def _key(code: str, variant_id: str | None = None) -> str:
+    code = str(code or "").strip()
+    vid = str(variant_id or "").strip()
+    return f"{code}::{vid}" if vid else code
+
+
+class StockStore:
+    def __init__(self, tenant_id: str, data_dir: str | Path):
+        self._tenant = tenant_id
+        self._path = Path(data_dir) / f"stock-{tenant_id}.json"
+
+    @contextmanager
+    def _locked(self) -> Iterator[dict[str, int]]:
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        lock = self._path.with_suffix(".lock")
+        fh = open(lock, "a+")
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            try:
+                data = json.loads(self._path.read_text(encoding="utf-8"))
+                if not isinstance(data, dict):
+                    data = {}
+            except (FileNotFoundError, json.JSONDecodeError):
+                data = {}
+            yield data
+        finally:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+            fh.close()
+
+    def _write(self, data: dict[str, int]) -> None:
+        tmp = Path(str(self._path) + ".tmp")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
+                       encoding="utf-8")
+        os.replace(tmp, self._path)
+
+    # ---- 读 ----
+    def all(self) -> dict[str, int]:
+        with self._locked() as data:
+            return dict(data)
+
+    def get(self, code: str, variant_id: str | None = None) -> int | None:
+        with self._locked() as data:
+            return data.get(_key(code, variant_id))
+
+    # ---- 设/删 ----
+    def set(self, items: list[dict[str, Any]]) -> dict[str, int]:
+        """设置或删除：item {code, variant_id?, qty}；qty 为 None/缺省 ⇒ 删除（转不跟踪）。"""
+        with self._locked() as data:
+            for it in items:
+                code = str(it.get("code") or it.get("product_code") or "").strip()
+                if not code:
+                    raise TemplateError("INVALID_ARGUMENT", "库存项缺 code")
+                key = _key(code, it.get("variant_id"))
+                qty = it.get("qty")
+                if qty in (None, ""):
+                    data.pop(key, None)
+                    continue
+                try:
+                    n = int(qty)
+                except (TypeError, ValueError) as exc:
+                    raise TemplateError("INVALID_ARGUMENT",
+                                        f"库存数量非法：{qty!r}") from exc
+                if n < 0:
+                    raise TemplateError("INVALID_ARGUMENT", "库存数量须 ≥ 0")
+                data[key] = n
+            self._write(data)
+            return dict(data)
+
+    # ---- 预占 / 回补 ----
+    def reserve(self, lines: list[dict[str, Any]]) -> dict[str, Any]:
+        """按行原子预占；只对已跟踪键扣减。任一跟踪键不足 ⇒ 整单不扣并抛错。"""
+        need: dict[str, int] = {}
+        for ln in lines:
+            code = str(ln.get("product_code") or ln.get("code") or "").strip()
+            if not code:
+                continue
+            qty = int(ln.get("qty") or 0)
+            if qty <= 0:
+                continue
+            key = _key(code, ln.get("variant_id"))
+            need[key] = need.get(key, 0) + qty
+        with self._locked() as data:
+            tracked = [k for k in need if k in data]
+            for k in tracked:
+                if need[k] > data[k]:
+                    raise TemplateError(
+                        "INVALID_ARGUMENT",
+                        f"库存不足：{k} 可售 {data[k]}，需要 {need[k]}",
+                        detail={"key": k, "available": data[k], "requested": need[k]})
+            reserved = {}
+            for k in tracked:
+                data[k] -= need[k]
+                reserved[k] = need[k]
+            if reserved:
+                self._write(data)
+        return {"reserved": reserved, "tracked": bool(tracked)}
+
+    def release(self, reserved: dict[str, int]) -> None:
+        """回补预占：只加回**当前仍跟踪**的键（未跟踪的不凭空造条目）。"""
+        if not reserved:
+            return
+        with self._locked() as data:
+            for k, n in reserved.items():
+                if k in data:
+                    data[k] = int(data[k]) + int(n)
+            self._write(data)

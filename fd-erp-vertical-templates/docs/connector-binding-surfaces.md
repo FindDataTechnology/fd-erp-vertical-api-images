@@ -25,7 +25,7 @@
 | 包目录 | 绑定 key | provider | 承担动作 | 说明 |
 | --- | --- | --- | --- | --- |
 | `supply-chain` | `kingdee-cloud` | `kingdee` | `query_records`, `get_record`, `submit_records`, `audit_records`, `push_records` | 凭证/往来读写；read 三个 + write 四个（allocate/audit/push/submit），金蝶的 destructive 动作不在授权面内 |
-| `supply-chain` | `payments-merchant` | `wechatpay` | `download_bill`, `query_transaction` | 商户侧结算流水/交易查询；备选 `alipay` 的 `download_settlement_bill`, `query_trade` 同面 |
+| `supply-chain` | `payments-merchant` | `wechatpay` | `download_bill`, `query_transaction` | 商户侧结算流水/交易查询；备选 `alipay` 的 `download_settlement_bill`, `query_trade`，以及 `unionpay` 的 `download_settlement_bill`, `query_transaction`（2026-11-30 新增，只读） |
 | `restaurant-chain` | `payments-merchant` | `wechatpay` | `download_bill`, `query_transaction` | 同上；备选只有 `alipay`（`meituan` 只有 query_travel，已剔除） |
 | `crossborder` | `shopify-store` | `shopify_admin` | `get_order`, `list_orders`, `list_inventory_items`, `get_inventory_item`, `list_payouts` | 订单 + 库存 + 结算；`list_payouts` 为 change `wire-ecommerce-merchant-channels`（已归档，见 spec `ecommerce-merchant-channel-wiring`） 新增的只读动作（GraphQL `shopifyPaymentsAccount.payouts`，需 `read_shopify_payments_payouts`）；动作未上线前运行时报 `ACTION_NOT_FOUND`，矩阵把 settlements 记缺口 |
 | `crossborder` | `tiktok-store` | `tiktok_shop` | `list_orders`, `list_settlements`, `list_inventory` | TikTok Shop 三腿只读；待商家授权 + 平台应用审核，未过审前矩阵为 `unmapped` |
@@ -35,6 +35,12 @@
 
 > 2026-11-10 起本表的承担动作必须与能力矩阵同步：`list_payouts` 未在目录落地前，
 > 矩阵 `shopify.settlements` 保持 `unmapped`（可接未接），不得对外说「已支持收款对账」。
+
+## 角色候选（role 绑定）
+
+| 角色 | 目录里的实名实现 | 承载动作 | 说明 |
+| --- | --- | --- | --- |
+| `wms` | `openboxes` | `list_locations`, `list_stock_on_hand` | 开源可自托管 WMS；客户仍可选自己的 WMS。候选由 `scripts/build_connector_status.py` 的 `ROLE_IMPLEMENTATIONS` 点名 + 目录实测相交得出（2026-11-30） |
 
 ## 已知缺口（如实记录，不写进声明）
 

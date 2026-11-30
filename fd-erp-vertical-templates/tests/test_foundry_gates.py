@@ -316,9 +316,19 @@ def test_unpublished_pack_without_record_entry_is_not_a_claim(tmp_path):
 # ---------------------------------------------------------------- 3.5 角色绑定
 
 
-def test_wms_role_install_blocked_and_named():
-    """3.5 候选集来自 connector-status.json；wms 空 → 阻断并点名角色与原因。"""
-    blocked = check_template_role_bindings(SUPPLY)
+def test_role_without_candidate_is_named_and_blocks_install(tmp_path):
+    """3.5 候选集来自 connector-status.json；候选集空 → 阻断并点名角色与原因。
+
+    2026-11-30 起 wms 已有实名实现（openboxes），故用一份「候选集为空」的状态面
+    构造样本，验的是机制而不是某一个角色的现状。
+    """
+    empty = tmp_path / "connector-status.json"
+    empty.write_text(json.dumps({"role_bindings": [
+        {"role": "wms", "templates": ["supply-chain"],
+         "binding_keys": ["supply-chain/wms-snapshot"], "candidates": [],
+         "install_blocked": True, "reason": "目录无该角色可用 provider"},
+    ]}), encoding="utf-8")
+    blocked = check_template_role_bindings(SUPPLY, status=empty)
     wms = next(item for item in blocked if item["role"] == "wms")
     assert wms["code"] == "ROLE_NO_CANDIDATE"
     assert wms["binding"] == "wms-snapshot"
@@ -328,10 +338,16 @@ def test_wms_role_install_blocked_and_named():
     assert wms["fix"]
 
     # 安装门压红；结构校验不因角色缺 provider 变红（两种状态分开报）
-    assert validate_template(SUPPLY, install_gate=True)["ok"] is False
-    plain = validate_template(SUPPLY)
+    assert validate_template(SUPPLY, install_gate=True, status=empty)["ok"] is False
+    plain = validate_template(SUPPLY, status=empty)
     assert plain["ok"] is True
     assert {b["role"] for b in plain["install"]["blocked"]} >= {"wms"}
+
+
+def test_wms_role_no_longer_blocks_install():
+    """wms 有实名实现后，真状态面下安装门不再因它阻断。"""
+    blocked = check_template_role_bindings(SUPPLY)
+    assert "wms" not in {item["role"] for item in blocked}
 
 
 def test_role_candidate_appears_after_catalog_growth():

@@ -120,6 +120,4 @@
 - `market.connector-packs`：已 live——packs 段逐包记录与市场版本核对（测量：2026-11-24T00:00:00Z）
 - `official-web.erp-docs-path`：未上线——GET https://www.finddatatech.cloud/erp-docs/ → 403（测量：2026-11-29T13:55:31Z）
 - `registry.snapshot`：未测——未测量（测量：无测量时刻）
-- 缺口 `unionpay-no-provider`：银联收款渠道（结算流水只读）（责任仓 open-connector-mt）——对外标注不可用
-- 缺口 `wms-no-provider`：客户 WMS（库存快照只读，角色绑定 wms）（责任仓 open-connector-mt）——对外标注不可用
 <!-- claim-gate:end:release-status -->

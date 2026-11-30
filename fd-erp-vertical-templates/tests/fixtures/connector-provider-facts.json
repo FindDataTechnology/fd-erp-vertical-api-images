@@ -1,6 +1,6 @@
 {
   "_comment": "open-connector-mt 的 provider 事实快照。CI 只有本仓 checkout，读不到连接器仓；三态必须能离线推导。刷新：scripts/build_connector_status.py --refresh-fixture。",
-  "count": 10,
+  "count": 11,
   "providers": {
     "carrier-portal": {
       "catalog": false,
@@ -19,6 +19,10 @@
       "executor_tests": 1
     },
     "kingdee": {
+      "catalog": true,
+      "executor_tests": 1
+    },
+    "openboxes": {
       "catalog": true,
       "executor_tests": 1
     },

@@ -831,7 +831,8 @@ class OrderOrchestrator:
                              grant_jti: str | None = None,
                              budget_ledger: Any | None = None,
                              quoted: dict[str, Any] | None = None,
-                             coupon_rule: dict[str, Any] | None = None) -> dict[str, Any]:
+                             coupon_rule: dict[str, Any] | None = None,
+                             stock_status: str = "unverified") -> dict[str, Any]:
         """零售预付单受理（change establish-ai-native-ecommerce-stack 0.7/0.8）。
 
         与 `accept_order` 的差别只有三处，**其余全部复用**（同一张订单事件档、同一
@@ -1015,7 +1016,7 @@ class OrderOrchestrator:
                           "currency": self._currency,
                           # 库存核对状态（change retail-loop-hardening）：零售单无仓库/批次
                           # 映射，不硬拦；如实标 unverified，不谎称已核。
-                          "stock_status": "unverified",
+                          "stock_status": stock_status,
                           "grant_jti": grant_jti,
                           "budget_verdict": (budget_verdict if isinstance(budget_verdict, dict)
                                               else asdict(budget_verdict)),
@@ -1033,7 +1034,7 @@ class OrderOrchestrator:
                 **({"coupon": coupon_record} if coupon_record else {}),
                 "settlement_mode": "prepaid",
                 "payment_state": "awaiting_payment",
-                "stock_status": "unverified",
+                "stock_status": stock_status,
                 "priced_lines": priced,
                 **({"quote_ref": quoted["quote_ref"]} if quoted is not None else {})}
 

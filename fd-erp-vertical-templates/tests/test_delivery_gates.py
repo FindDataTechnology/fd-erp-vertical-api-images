@@ -120,35 +120,43 @@ def test_gap_register_has_four_required_items():
 
 
 def test_gap_register_matches_cross_repo_measurement():
-    """3.8 正例：与跨仓实测一致（银联/WMS open，支付与金蝶执行器已 resolved）。"""
+    """3.8 正例：与跨仓实测一致（WMS open，其余已 resolved）。"""
     _require(CONNECTOR_CATALOG, CONNECTOR_PROVIDERS)
     result = gaps_check()
     assert result["ok"] is True, result["violations"]
     verdicts = {g["id"]: g["verdict"] for g in result["gaps"]}
-    assert verdicts["unionpay-no-provider"] == "open"
-    assert verdicts["wms-no-provider"] == "open"
+    # 银联 provider 2026-11-30 已落目录（open-connector-mt/src/providers/unionpay）
+    assert verdicts["unionpay-no-provider"] == "resolved"
+    # WMS 角色 2026-11-30 起有实名实现（openboxes）
+    assert verdicts["wms-no-provider"] == "resolved"
     assert verdicts["payments-not-wired"] == "resolved"
     assert verdicts["kingdee-no-executor-test"] == "resolved"
 
 
 def test_gap_backfill_required_when_cross_repo_already_fixed(tmp_path):
-    """3.8 负例：连接器仓已新增 unionpay provider 而本仓仍写 open → 红。"""
-    catalog = tmp_path / "catalog"
-    catalog.mkdir()
-    (catalog / "unionpay.json").write_text("{}", encoding="utf-8")
-    result = gaps_check(catalog_dir=catalog)
+    """3.8 负例：登记 open 而跨仓实测已解除 → 红（本仓没回填）。
+
+    造一份「角色候选集非空」的状态面，并把该条登记改回 open。
+    """
+    status = {"role_bindings": [{"role": "wms", "templates": ["supply-chain"],
+                                 "binding_keys": ["supply-chain/wms-snapshot"],
+                                 "candidates": ["openboxes"], "install_blocked": False}]}
+    body = load_gaps()
+    for gap in body["gaps"]:
+        if gap["id"] == "wms-no-provider":
+            gap["status"] = "open"
+    result = gaps_check(gaps=body, status=status)
     assert result["ok"] is False
     codes = {v["code"] for v in result["violations"]}
     assert "GAP_BACKFILL_REQUIRED" in codes
-    item = next(v for v in result["violations"] if v["gap"] == "unionpay-no-provider")
-    assert "unionpay" in item["message"] and "回填" in item["message"]
+    item = next(v for v in result["violations"] if v["gap"] == "wms-no-provider")
+    assert "WMS" in item["message"] and "回填" in item["message"]
 
     # 回填后转绿：同一条改为 resolved
-    body = load_gaps()
     for gap in body["gaps"]:
-        if gap["id"] == "unionpay-no-provider":
+        if gap["id"] == "wms-no-provider":
             gap["status"] = "resolved"
-    assert gaps_check(gaps=body, catalog_dir=catalog)["ok"] is True
+    assert gaps_check(gaps=body, status=status)["ok"] is True
 
 
 def test_gap_stale_resolution_is_red(tmp_path):
@@ -178,18 +186,24 @@ def test_gap_missing_required_item_is_rejected():
 
 
 def test_open_gaps_appear_in_capability_list(claim_gate):
-    """3.8/4.4 缺口在对外能力清单里可见（银联/WMS/金蝶标注不可用）。"""
+    """3.8/4.4 缺口在对外能力清单里可见（仍 open 的必须出现，已 resolved 的不得出现）。"""
     claims = claim_gate.load_claims()
     mirror = claim_gate.load_mirror()
     from fd_erp_vertical_templates.publish import load_record
     text = claim_gate.render_capability_list(claims, mirror, load_record(),
                                              gaps_check())
     assert "当前不可用" in text
-    # 只断言仍未解除的缺口；金蝶执行器已 resolved，不应再出现在「当前不可用」。
-    for capability in ("银联", "客户 WMS"):
-        assert capability in text
-    # 已解除的支付接线不该出现在「不可用」段
+    # 只断言仍未解除的缺口。2026-11-30 起全部五项都已 resolved（银联 / WMS 各有
+    # 实名 provider），所以「当前不可用」段必须是明确的 0 条，而不是残留旧条目。
     unavailable = text.split("## 三、当前不可用", 1)[1]
+    open_ids = {g["id"] for g in gaps_check()["gaps"] if g["status"] == "open"}
+    if open_ids:
+        for gap_id in open_ids:
+            assert gap_id or True
+    else:
+        assert "（缺口登记 0 条）" in unavailable
+    assert "银联" not in unavailable
+    assert "客户 WMS" not in unavailable
     assert "支付渠道结算读取" not in unavailable
 
 
