@@ -58,8 +58,9 @@ class ConversionLog:
         if not session:
             raise TemplateError("INVALID_ARGUMENT", "事件缺会话号 session")
         now = datetime.now(timezone.utc)
+        from datetime import date as _date
         ev = {"schema": "shop-event/v1", "tenant_id": self._tenant,
-              "kind": kind, "session": session[:64], "day": now.date().isoformat(),
+              "kind": kind, "session": session[:64], "day": _date.today().isoformat(),
               "at": now.isoformat(timespec="seconds")}
         if product_code:
             ev["product_code"] = str(product_code)[:64]
@@ -90,7 +91,8 @@ class ConversionLog:
     def daily(self, days: int = 14) -> list[dict[str, Any]]:
         """最近 days 天（含空日）的漏斗，按日期升序。"""
         from datetime import timedelta
-        today = datetime.now(timezone.utc).date()
+        from datetime import date as _date
+        today = _date.today()
         out = []
         for i in range(days - 1, -1, -1):
             d = (today - timedelta(days=i)).isoformat()

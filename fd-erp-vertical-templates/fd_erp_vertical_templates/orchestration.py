@@ -1409,6 +1409,33 @@ class OrderOrchestrator:
         return {"requested": True, "order_ref": order_ref, "return_ref": ref,
                 "duplicate": False, "reason": reason}
 
+    def decide_return(self, order_ref: str, decision: str, reason: str = "",
+                      *, decided_by: str = "merchant") -> dict[str, Any]:
+        """商家处理退货申请（批准/驳回，幂等）。"""
+        if decision not in ("approved", "rejected"):
+            raise TemplateError("INVALID_ARGUMENT", f"退货决定须为 approved/rejected：{decision!r}")
+        ev = self._latest(order_ref)
+        payload = ev.get("payload") or {}
+        if ev.get("record") != "order" or payload.get("settlement_mode") != "prepaid":
+            raise TemplateError("NOT_FOUND", f"订单不存在：{order_ref}")
+        events = self._events()
+        pending = [e for e in events if e.get("record") == "return_requested"
+                   and e.get("order_ref") == order_ref and e.get("status") == "pending"]
+        if not pending:
+            raise TemplateError("WORKFLOW_STATE", f"无待处理退货申请：{order_ref}")
+        for e in events:
+            if e.get("record") == "return_decision" and e.get("order_ref") == order_ref:
+                return {"decided": True, "order_ref": order_ref, "state": e.get("status"),
+                        "decision_ref": e.get("ref"), "duplicate": True}
+        ref = _ref("RD", f"{self._tenant}|{order_ref}|return-decision")
+        self._append({"record": "return_decision", "ref": ref, "order_ref": order_ref,
+                      "status": decision,
+                      "payload": {"order_ref": order_ref, "reason": str(reason or "")[:200]},
+                      "requested_by": str(decided_by),
+                      "note": f"商家处理退货：{decision}"})
+        return {"decided": True, "order_ref": order_ref, "state": decision,
+                "decision_ref": ref, "duplicate": False}
+
     def cancel_prepaid_order(self, order_ref: str, reason: str, *,
                              requested_by: str = "storefront") -> dict[str, Any]:
         """取消**未付款的预付单**（零售/ACP）：不触核信用与资金。

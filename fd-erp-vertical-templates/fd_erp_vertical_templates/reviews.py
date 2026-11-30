@@ -46,7 +46,8 @@ class ReviewBook:
                        encoding="utf-8")
         os.replace(tmp, self._path)
 
-    def add(self, product_code: str, rating: Any, text: str = "") -> dict[str, Any]:
+    def add(self, product_code: str, rating: Any, text: str = "",
+            image: str = "") -> dict[str, Any]:
         code = str(product_code or "").strip()
         if not code:
             raise TemplateError("INVALID_ARGUMENT", "评价缺商品编码")
@@ -57,8 +58,12 @@ class ReviewBook:
         if r < 1 or r > 5:
             raise TemplateError("INVALID_ARGUMENT", "评分须为 1-5")
         body = str(text or "").strip()[:500]
+        img = str(image or "").strip()[:500]
+        if img and not (img.startswith("http://") or img.startswith("https://")
+                        or img.startswith("/")):
+            raise TemplateError("INVALID_ARGUMENT", "评价图片须为 http(s) URL 或站内路径")
         rec = {"id": "RV-" + uuid.uuid4().hex[:10].upper(), "product_code": code,
-               "rating": r, "text": body, "status": "pending",
+               "rating": r, "text": body, "status": "pending", "image": img or None,
                "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         with self._locked() as rows:
             rows.append(rec)
