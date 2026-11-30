@@ -26,9 +26,12 @@ class ShopProfile:
         except (OSError, json.JSONDecodeError) as exc:
             raise TemplateError("WORKFLOW_STATE", f"店铺资料不可读：{exc}") from exc
         hours = doc.get("hours")
-        return {"open": bool(doc.get("open", True)),
-                "announcement": str(doc.get("announcement") or ""),
-                "hours": hours if isinstance(hours, dict) else None}
+        out = {"open": bool(doc.get("open", True)),
+               "announcement": str(doc.get("announcement") or ""),
+               "hours": hours if isinstance(hours, dict) else None}
+        for k in ("about", "shipping_policy", "returns_policy"):
+            out[k] = str(doc.get(k) or "")
+        return out
 
     @staticmethod
     def _parse_hours(hours: Any) -> dict[str, Any] | None:
@@ -75,7 +78,7 @@ class ShopProfile:
         return hours.get("start", "00:00") <= t < hours.get("end", "23:59")
 
     def set(self, *, open: Any = None, announcement: Any = None,
-            hours: Any = None) -> dict[str, Any]:
+            hours: Any = None, **kwargs: Any) -> dict[str, Any]:
         cur = self.get()
         if open is not None:
             cur["open"] = bool(open)
@@ -86,6 +89,12 @@ class ShopProfile:
             cur["announcement"] = text
         if hours is not None:
             cur["hours"] = self._parse_hours(hours)
+        for k in ("about", "shipping_policy", "returns_policy"):
+            if k in kwargs:
+                text = str(kwargs[k] or "").strip()
+                if len(text) > 2000:
+                    raise TemplateError("INVALID_ARGUMENT", f"{k} 超过 2000 字")
+                cur[k] = text
         self._path.parent.mkdir(parents=True, exist_ok=True)
         tmp = Path(str(self._path) + ".tmp")
         tmp.write_text(json.dumps(cur, ensure_ascii=False, indent=2) + "\n",
