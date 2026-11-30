@@ -98,6 +98,18 @@ class ReviewBook:
             self._write(rows)
             return hit
 
+    def reply(self, review_id: str, text: str) -> dict[str, Any]:
+        body = str(text or "").strip()[:500]
+        if not body:
+            raise TemplateError("INVALID_ARGUMENT", "回复内容不能为空")
+        with self._locked() as rows:
+            hit = next((r for r in rows if r.get("id") == review_id), None)
+            if hit is None:
+                raise TemplateError("NOT_FOUND", f"评价不存在：{review_id}")
+            hit["merchant_reply"] = body
+            self._write(rows)
+            return hit
+
     def delete(self, review_id: str) -> bool:
         with self._locked() as rows:
             before = len(rows)
