@@ -1214,6 +1214,52 @@ class OrderOrchestrator:
                 "refunded_total": _fmt(refunded + amt),
                 "requires_posting": False}
 
+    def record_shipment(self, order_ref: str, *, carrier: str, tracking_no: str,
+                        shipped_at: str | None = None,
+                        idempotency_key: str | None = None,
+                        recorded_by: str = "merchant") -> dict[str, Any]:
+        """登记发货事实（change shop-v2）：仅已确认预付单可发；幂等；不触账本。
+
+        只留「承运商 + 运单号 + 时间」这三件事——平台不调第三方物流、不出分录。
+        事件用独立 ref（SHIP-…），不占订单号，`_latest(order_ref)` 照旧取订单事实。
+        """
+        order = self._latest(order_ref)
+        payload = order.get("payload") or {}
+        if order.get("record") != "order" or payload.get("settlement_mode") != "prepaid":
+            raise TemplateError("NOT_FOUND", f"订单不存在：{order_ref}")
+        if order.get("status") != "confirmed":
+            raise TemplateError(
+                "WORKFLOW_STATE",
+                f"订单未确认，不可发货（当前 {order.get('status')}）：{order_ref}",
+                detail={"order_ref": order_ref, "status": order.get("status")})
+        carrier = str(carrier or "").strip()
+        tracking_no = str(tracking_no or "").strip()
+        if not carrier or not tracking_no:
+            raise TemplateError("INVALID_ARGUMENT",
+                                "发货须给承运商 carrier 与运单号 tracking_no",
+                                detail={"missing": "carrier/tracking_no"})
+        key = idempotency_key or f"{order_ref}|ship|{carrier}|{tracking_no}"
+        for ev in self._events():
+            if ev.get("record") == "shipment" and ev.get("idempotency_key") == key:
+                p = ev.get("payload") or {}
+                return {"shipped": True, "order_ref": order_ref,
+                        "shipment_ref": ev.get("ref"), "duplicate": True,
+                        "carrier": p.get("carrier"),
+                        "tracking_no": p.get("tracking_no"),
+                        "shipped_at": p.get("shipped_at")}
+        ship_ref = _ref("SHIP", f"{self._tenant}|{key}")
+        shipped = shipped_at or datetime.now(timezone.utc).isoformat()
+        self._append({"record": "shipment", "ref": ship_ref, "order_ref": order_ref,
+                      "idempotency_key": key, "status": "shipped",
+                      "payload": {"order_ref": order_ref, "carrier": carrier,
+                                  "tracking_no": tracking_no, "shipped_at": shipped,
+                                  "requires_posting": False},
+                      "requested_by": str(recorded_by),
+                      "note": "发货事实：承运商 + 运单号；平台不调第三方物流、不出分录"})
+        return {"shipped": True, "order_ref": order_ref, "shipment_ref": ship_ref,
+                "duplicate": False, "carrier": carrier, "tracking_no": tracking_no,
+                "shipped_at": shipped}
+
     def cancel_prepaid_order(self, order_ref: str, reason: str, *,
                              requested_by: str = "storefront") -> dict[str, Any]:
         """取消**未付款的预付单**（零售/ACP）：不触核信用与资金。
