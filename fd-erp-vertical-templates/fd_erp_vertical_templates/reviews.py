@@ -58,26 +58,40 @@ class ReviewBook:
             raise TemplateError("INVALID_ARGUMENT", "评分须为 1-5")
         body = str(text or "").strip()[:500]
         rec = {"id": "RV-" + uuid.uuid4().hex[:10].upper(), "product_code": code,
-               "rating": r, "text": body,
+               "rating": r, "text": body, "status": "pending",
                "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
         with self._locked() as rows:
             rows.append(rec)
             self._write(rows)
         return rec
 
-    def list(self, product_code: str | None = None) -> list[dict[str, Any]]:
+    def list(self, product_code: str | None = None,
+             status: str | None = "approved") -> list[dict[str, Any]]:
         with self._locked() as rows:
-            rows = list(rows)
+            rows = [{**r, "status": r.get("status") or "approved"} for r in rows]
         if product_code:
             rows = [r for r in rows if r.get("product_code") == product_code]
+        if status:
+            rows = [r for r in rows if r.get("status") == status]
         return rows
 
     def summary(self, product_code: str) -> dict[str, Any]:
-        rows = self.list(product_code)
+        rows = self.list(product_code, status="approved")
         if not rows:
             return {"avg": None, "count": 0}
         avg = round(sum(int(r.get("rating") or 0) for r in rows) / len(rows), 2)
         return {"avg": avg, "count": len(rows)}
+
+    def set_status(self, review_id: str, status: str) -> dict[str, Any]:
+        if status not in ("approved", "rejected", "pending"):
+            raise TemplateError("INVALID_ARGUMENT", f"评价状态非法：{status}")
+        with self._locked() as rows:
+            hit = next((r for r in rows if r.get("id") == review_id), None)
+            if hit is None:
+                raise TemplateError("NOT_FOUND", f"评价不存在：{review_id}")
+            hit["status"] = status
+            self._write(rows)
+            return hit
 
     def delete(self, review_id: str) -> bool:
         with self._locked() as rows:
