@@ -1352,6 +1352,63 @@ class OrderOrchestrator:
                 "duplicate": False, "carrier": carrier, "tracking_no": tracking_no,
                 "shipped_at": shipped}
 
+    def record_receipt(self, order_ref: str, *,
+                       recorded_by: str = "buyer") -> dict[str, Any]:
+        """买家确认收货（change storefront-buyer-completion）：仅已发货预付单；幂等。"""
+        ev = self._latest(order_ref)
+        payload = ev.get("payload") or {}
+        if ev.get("record") != "order" or payload.get("settlement_mode") != "prepaid":
+            raise TemplateError("NOT_FOUND", f"订单不存在：{order_ref}")
+        if ev.get("status") == "cancelled":
+            raise TemplateError("WORKFLOW_STATE", f"订单已取消：{order_ref}")
+        shipped = any(e.get("record") == "shipment" and e.get("order_ref") == order_ref
+                      and e.get("status") == "shipped" for e in self._events())
+        if not shipped:
+            raise TemplateError("WORKFLOW_STATE", f"订单未发货，不能确认收货：{order_ref}")
+        for e in self._events():
+            if e.get("record") == "receipt" and e.get("order_ref") == order_ref                     and e.get("status") == "received":
+                return {"received": True, "order_ref": order_ref,
+                        "receipt_ref": e.get("ref"), "duplicate": True}
+        ref = _ref("RC", f"{self._tenant}|{order_ref}|receipt")
+        self._append({"record": "receipt", "ref": ref, "order_ref": order_ref,
+                      "status": "received",
+                      "payload": {"order_ref": order_ref, "requires_posting": False},
+                      "requested_by": str(recorded_by),
+                      "note": "买家确认收货（事实留痕）"})
+        return {"received": True, "order_ref": order_ref, "receipt_ref": ref,
+                "duplicate": False}
+
+    def request_return(self, order_ref: str, reason: str, *,
+                       requested_by: str = "buyer") -> dict[str, Any]:
+        """买家退货申请（仅已到账；有 pending 则幂等）。"""
+        ev = self._latest(order_ref)
+        payload = ev.get("payload") or {}
+        if ev.get("record") != "order" or payload.get("settlement_mode") != "prepaid":
+            raise TemplateError("NOT_FOUND", f"订单不存在：{order_ref}")
+        if ev.get("status") == "cancelled":
+            raise TemplateError("WORKFLOW_STATE", f"订单已取消：{order_ref}")
+        paid = any(e.get("record") == "payment_received" and e.get("order_ref") == order_ref
+                   and e.get("status") == "accepted" for e in self._events())
+        if not paid:
+            raise TemplateError("WORKFLOW_STATE", f"订单未到账，不能申请退货：{order_ref}")
+        reason = str(reason or "").strip()[:200]
+        if not reason:
+            raise TemplateError("INVALID_ARGUMENT", "退货申请须填原因",
+                                detail={"missing": "reason"})
+        for e in self._events():
+            if e.get("record") == "return_requested" and e.get("order_ref") == order_ref                     and e.get("status") == "pending":
+                return {"requested": True, "order_ref": order_ref,
+                        "return_ref": e.get("ref"), "duplicate": True,
+                        "reason": (e.get("payload") or {}).get("reason")}
+        ref = _ref("RT", f"{self._tenant}|{order_ref}|return")
+        self._append({"record": "return_requested", "ref": ref, "order_ref": order_ref,
+                      "status": "pending",
+                      "payload": {"order_ref": order_ref, "reason": reason},
+                      "requested_by": str(requested_by),
+                      "note": "买家退货申请（商家侧处理；退款另行登记事实）"})
+        return {"requested": True, "order_ref": order_ref, "return_ref": ref,
+                "duplicate": False, "reason": reason}
+
     def cancel_prepaid_order(self, order_ref: str, reason: str, *,
                              requested_by: str = "storefront") -> dict[str, Any]:
         """取消**未付款的预付单**（零售/ACP）：不触核信用与资金。
