@@ -28,6 +28,7 @@ class StockStore:
     def __init__(self, tenant_id: str, data_dir: str | Path):
         self._tenant = tenant_id
         self._path = Path(data_dir) / f"stock-{tenant_id}.json"
+        self._history = Path(data_dir) / f"stock-history-{tenant_id}.jsonl"
 
     @contextmanager
     def _locked(self) -> Iterator[dict[str, int]]:
@@ -46,6 +47,33 @@ class StockStore:
         finally:
             fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
             fh.close()
+
+    def _log(self, entries: list[dict[str, Any]]) -> None:
+        if not entries:
+            return
+        from datetime import datetime, timezone
+        at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        self._history.parent.mkdir(parents=True, exist_ok=True)
+        with self._history.open("a", encoding="utf-8") as fh:
+            for e in entries:
+                fh.write(json.dumps({"at": at, "tenant": self._tenant, **e},
+                                    ensure_ascii=False) + "\n")
+
+    def history(self, *, code: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+        try:
+            lines = self._history.read_text(encoding="utf-8").splitlines()
+        except FileNotFoundError:
+            return []
+        out = []
+        for ln in lines[-max(limit * 4, 100):]:
+            try:
+                e = json.loads(ln)
+            except json.JSONDecodeError:
+                continue
+            if code and not str(e.get("key", "")).startswith(code):
+                continue
+            out.append(e)
+        return out[-limit:]
 
     def _write(self, data: dict[str, int]) -> None:
         tmp = Path(str(self._path) + ".tmp")
@@ -66,6 +94,7 @@ class StockStore:
     def set(self, items: list[dict[str, Any]]) -> dict[str, int]:
         """设置或删除：item {code, variant_id?, qty}；qty 为 None/缺省 ⇒ 删除（转不跟踪）。"""
         with self._locked() as data:
+            entries: list[dict[str, Any]] = []
             for it in items:
                 code = str(it.get("code") or it.get("product_code") or "").strip()
                 if not code:
@@ -74,6 +103,7 @@ class StockStore:
                 qty = it.get("qty")
                 if qty in (None, ""):
                     data.pop(key, None)
+                    entries.append({"kind": "set", "key": key, "qty": 0})
                     continue
                 try:
                     n = int(qty)
@@ -83,7 +113,9 @@ class StockStore:
                 if n < 0:
                     raise TemplateError("INVALID_ARGUMENT", "库存数量须 ≥ 0")
                 data[key] = n
+                entries.append({"kind": "set", "key": key, "qty": n})
             self._write(data)
+            self._log(entries)
             return dict(data)
 
     # ---- 预占 / 回补 ----
@@ -113,6 +145,8 @@ class StockStore:
                 reserved[k] = need[k]
             if reserved:
                 self._write(data)
+                self._log([{"kind": "reserve", "key": k, "delta": -n}
+                           for k, n in reserved.items()])
         return {"reserved": reserved, "tracked": bool(tracked)}
 
     def release(self, reserved: dict[str, int]) -> None:
@@ -124,3 +158,5 @@ class StockStore:
                 if k in data:
                     data[k] = int(data[k]) + int(n)
             self._write(data)
+            self._log([{"kind": "release", "key": k, "delta": int(n)}
+                       for k, n in reserved.items() if k in data])
