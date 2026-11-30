@@ -902,14 +902,56 @@ class OrderOrchestrator:
                     "caliber_note": "成交价取自报价（协商结果），不回落到零售层",
                 }
             else:
-                quote = self._pricing.resolve_retail_price(self._tenant, channel, code,
-                                                           day, qty)
-                if not quote.get("sellable"):
-                    raise TemplateError(
-                        "MASTER_DATA_STATE",
-                        f"商品在当前渠道无可售零售价：{code}",
-                        detail={"product_code": code, "channel": channel,
-                                "reason": quote.get("reason")})
+                # 变体价覆盖零售层（change retail-loop-hardening）：变体声明了 price 就用它；
+                # 缺价回落基础零售价。变体不存在即拒（不静默按基础价卖错规格）。
+                variant_id = str(ln.get("variant_id") or "").strip()
+                vprice = None
+                vlabel = None
+                if variant_id:
+                    variants = (prod.get("payload") or {}).get("variants") or []
+                    hit = next((v for v in variants
+                                if isinstance(v, dict)
+                                and str(v.get("id")) == variant_id), None)
+                    if hit is None:
+                        raise TemplateError(
+                            "INVALID_ARGUMENT",
+                            f"商品无此变体：{code}/{variant_id}",
+                            detail={"product_code": code, "variant_id": variant_id})
+                    vlabel = hit.get("label")
+                    if hit.get("price") not in (None, ""):
+                        vprice = hit.get("price")
+                if vprice is not None:
+                    try:
+                        vamt = Decimal(str(vprice))
+                    except (InvalidOperation, TypeError) as exc:
+                        raise TemplateError(
+                            "INVALID_ARGUMENT",
+                            f"变体价格非法：{vprice!r}") from exc
+                    if vamt <= 0:
+                        raise TemplateError("INVALID_ARGUMENT", "变体价格须 > 0")
+                    quote = {
+                        "tenant": self._tenant, "channel": channel, "product": code,
+                        "day": day, "qty": str(qty), "sellable": True,
+                        "unit_price": _fmt(vamt),
+                        "line_total": _fmt((vamt * qty).quantize(Decimal("0.000001"))),
+                        "currency": self._currency,
+                        "rule_chain": [{"layer": "variant", "rule_id": variant_id,
+                                        "rate_source": f"variant/{code}/{variant_id}",
+                                        "effect": f"变体单价 {vamt}"}],
+                        "unsourced_skipped": [],
+                        "caliber_note": "成交价取自变体价（覆盖零售层）",
+                    }
+                else:
+                    quote = self._pricing.resolve_retail_price(
+                        self._tenant, channel, code, day, qty)
+                    if not quote.get("sellable"):
+                        raise TemplateError(
+                            "MASTER_DATA_STATE",
+                            f"商品在当前渠道无可售零售价：{code}",
+                            detail={"product_code": code, "channel": channel,
+                                    "reason": quote.get("reason")})
+                if variant_id:
+                    quote["variant"] = {"id": variant_id, "label": vlabel}
             total += Decimal(quote["line_total"])
             priced.append({**quote, "unit": str(ln.get("unit") or "")})
 
@@ -954,6 +996,9 @@ class OrderOrchestrator:
                           "lines": priced,
                           "amount_total": amount,
                           "currency": self._currency,
+                          # 库存核对状态（change retail-loop-hardening）：零售单无仓库/批次
+                          # 映射，不硬拦；如实标 unverified，不谎称已核。
+                          "stock_status": "unverified",
                           "grant_jti": grant_jti,
                           "budget_verdict": (budget_verdict if isinstance(budget_verdict, dict)
                                               else asdict(budget_verdict)),
@@ -968,6 +1013,7 @@ class OrderOrchestrator:
                 "amount_total": amount, "currency": self._currency,
                 "settlement_mode": "prepaid",
                 "payment_state": "awaiting_payment",
+                "stock_status": "unverified",
                 "priced_lines": priced,
                 **({"quote_ref": quoted["quote_ref"]} if quoted is not None else {})}
 

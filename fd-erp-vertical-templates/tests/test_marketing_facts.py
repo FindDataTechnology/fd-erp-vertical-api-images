@@ -98,6 +98,8 @@ class _ReadKernel:
                      producer=None, limit=100, after_event_id=0):
         if event_type in self.fail:
             raise RuntimeError("kernel down")
+        # 读数只算 accepted：冲正过的事实不进计数（与内核 status 过滤同口径）。
+        assert status == "accepted", status
         total, last = self.rows.get(event_type, (0, None))
         if after_event_id:
             return {"data": [{"occurred_at": last}] if last else [],

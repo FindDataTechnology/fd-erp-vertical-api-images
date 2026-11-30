@@ -1,7 +1,7 @@
 {
  "schema": "erp-connector-gaps/v1",
  "note": "连接器缺口清单（唯一出处，task 3.8）。四项必填：银联无 provider / 客户 WMS 无 provider / 支付有 provider 而 ERP 未接线 / 金蝶执行器无测试。每项带 detect（机器判据）——跨仓实测已解除而本仓仍写 open 即判红；登记 resolved 而实测未解除同样判红。责任仓：连接器 provider 归 open-connector-mt（独立 openspec 根），ERP 接线归本仓。 另含两条营销事实接入缺口（2026-11-12 change fuse-marketing-onto-event-kernel 登记）：类型已在事件层注册、仓内无生产代码，判据 kind=event_type_producer。",
- "updated_at": "2026-11-10",
+ "updated_at": "2026-11-30",
  "gaps": [
   {
    "id": "unionpay-no-provider",
@@ -98,18 +98,20 @@
    "id": "channel-order-facts-not-wired",
    "capability": "渠道订单付款事实回流（Shopify admin / 国内电商只读面 → 事件层 marketing.channel.order_paid）",
    "responsible_repo": "open-connector-mt",
-   "blocking": "连接器目录已有只读面（shopify_admin.orders 等），事件类型也已登记，但没有消费方把付款事实写成事件；本 change 只出契约（类型 + 载荷 + 幂等键约定）",
-   "status": "open",
-   "fix": "适配器代码已落（marketing_facts.py），但无真实连接器凭据、定时读者未通电；配好渠道连接后建 CronJob fd-channel-facts 并登记 chain-probes。",
+   "blocking": "已解除：Shopify 已付款订单经连接器运行时只读拉取，CronJob fd-channel-facts 每 15 分钟写入 marketing.channel.order_paid（真店 finddata-recon-poc，首跑 written=1、重跑幂等）。",
+   "status": "resolved",
+   "fix": "已解除。凭据在连接器侧（service PAT + OBO 身份头），模板层零凭据。",
    "detect": {
     "kind": "scheduled_producer",
     "event_type": "marketing.channel.order_paid",
     "reader": "fd-channel-facts"
    },
    "evidence": [
-    "fd-erp-ledger-mcp/migrations/0011_marketing_producers.sql（类型已登记，evidence_ref=connector:shopify_admin.orders）",
-    "open-connector-mt/catalog/apps（只读 provider 在册）"
-   ]
+    "fd-erp-vertical-templates/fd_erp_vertical_templates/marketing_facts.py#ChannelPaidReader",
+    "fd-infra-deploy/all-services/prod/fd-channel-facts.yaml",
+    "fd-infra-deploy/tools/chain-probes.json#fd-channel-facts"
+   ],
+   "resolved_at": "2026-11-30"
   },
   {
    "id": "aftersale-disposition-lane-missing",

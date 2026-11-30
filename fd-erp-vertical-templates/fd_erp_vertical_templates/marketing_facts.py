@@ -180,13 +180,16 @@ def fact_readout(kernel: Any, probes_path: Any) -> dict[str, Any]:
                                 "reader_state": _reader_state(probes_path, reader),
                                 "count": None, "last_write": None}
         try:
-            head = kernel.query_events(event_type=event_type, limit=1)
+            # 只算 accepted：冲正过的事实仍是历史，但读数不该把它当现存事实。
+            head = kernel.query_events(event_type=event_type, status="accepted",
+                                       limit=1)
             comp = head.get("completeness") or {}
             item["count"] = int(comp.get("declared_total") or 0)
             if item["count"]:
                 # 上限只取一条：用 watermark（该过滤下最大事件 id）回退一位拿最新那条，
                 # 不靠「读全量再取末条」——事件多了就是假成功。
-                tail = kernel.query_events(event_type=event_type, limit=1,
+                tail = kernel.query_events(event_type=event_type, status="accepted",
+                                           limit=1,
                                            after_event_id=max(int(comp.get("watermark") or 0) - 1, 0))
                 rows = tail.get("data") or []
                 if rows:
