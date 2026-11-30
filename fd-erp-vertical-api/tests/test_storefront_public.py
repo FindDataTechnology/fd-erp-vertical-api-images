@@ -247,6 +247,10 @@ def test_anonymous_order_roundtrip(shop):
     got = client.get(f"/shop/{TENANT}/orders/{body['order_ref']}", headers={})
     assert got.status_code == 200
     assert got.json()["data"]["status"] == "pending"
+    # storefront-privacy：自查读面脱敏电话，不返回完整号码
+    assert SHIP["phone"] not in json.dumps(got.json())
+    masked = got.json()["data"]["shipped_to"]["phone"]
+    assert masked.startswith("139") and "*" in masked and masked.endswith("0000")
 
 
 def test_order_missing_shipping_is_rejected_with_field(shop):
@@ -1620,11 +1624,12 @@ def test_product_qa_flow(shop):
     assert public and public[0]["answer"] == "现货，今天发"
 
 
-def test_order_read_includes_phone(shop):
+def test_order_read_masks_phone(shop):
+    """storefront-privacy：匿名自查读面脱敏电话，不返回完整号码。"""
     client, *_ = shop
     ref = _order(client).json()["data"]["order_ref"]
     d = client.get(f"/shop/{TENANT}/orders/{ref}").json()["data"]
-    assert d["shipped_to"]["phone"] == "13800000000"
+    assert d["shipped_to"]["phone"] == "138****0000"
 
 
 # ==== storefront-refund-closure ====
@@ -1805,3 +1810,72 @@ def test_order_email_validation(shop):
     # 邮箱存进订单事实（由订单读面暴露的 ship_to 间接可见：走 merchant CSV 或 timeline 均可）
     got = client.get(f"/shop/{TENANT}/orders/{ref}").json()["data"]
     assert got["order_ref"] == ref
+
+
+# ==== storefront-infra-wiring: tracking interface ====
+
+
+def test_tracking_not_configured_and_stub(shop, monkeypatch):
+    client, *_ = shop
+    ref = _shipped_order(client)
+    got = client.get(f"/shop/{TENANT}/orders/{ref}").json()["data"]
+    assert got["tracking_state"] == "not_configured" and got["tracking_events"] == []
+    import fd_erp_vertical_api.tracking as tr
+
+    class Stub:
+        def query(self, carrier, tracking_no):
+            return [{"time": "2026-12-01T10:00:00", "status": "运输中", "desc": "已揽收"}]
+    monkeypatch.setattr(tr, "provider", lambda s: Stub())
+    got2 = client.get(f"/shop/{TENANT}/orders/{ref}").json()["data"]
+    assert got2["tracking_state"] == "ok" and got2["tracking_events"][0]["status"] == "运输中"
+
+
+# ---- storefront-payment-integrity ----
+
+def _new_order(client, qty=1):
+    return client.post(f"/shop/{TENANT}/orders",
+                       json={"lines": [{"productId": "SKU-001", "qty": qty}],
+                             "shipTo": SHIP}, headers={}).json()["data"]
+
+
+def test_confirm_requires_full_payment(shop):
+    """部分到账 → partial 且不可确认；补足后 → received 且可确认。"""
+    client, *_ = shop
+    ref = _new_order(client)["order_ref"]
+    part = client.post(f"/shop/{TENANT}/orders/{ref}/payment",
+                       json={"amount": "1", "proofRef": "bank-part"}, headers=MERCHANT_H)
+    assert part.status_code == 200, part.text
+    got = client.get(f"/shop/{TENANT}/orders/{ref}", headers={}).json()["data"]
+    assert got["payment_state"] == "partial"
+    blocked = client.post(f"/shop/{TENANT}/merchant/orders/{ref}/confirm",
+                          headers=MERCHANT_H)
+    assert blocked.status_code == 409, blocked.text
+    rest = client.post(f"/shop/{TENANT}/orders/{ref}/payment",
+                       json={"amount": "98", "proofRef": "bank-rest"}, headers=MERCHANT_H)
+    assert rest.status_code == 200, rest.text
+    ok = client.post(f"/shop/{TENANT}/merchant/orders/{ref}/confirm", headers=MERCHANT_H)
+    assert ok.status_code == 200, ok.text
+    after = client.get(f"/shop/{TENANT}/orders/{ref}", headers={}).json()["data"]
+    assert after["payment_state"] == "received"
+
+
+def test_paypal_capture_rejects_unbound_receipt(shop):
+    """捕获的 paypalOrderId 不是为本单创建的 → 拒绝且不登记到账（不触网）。"""
+    client, *_ = shop
+    ref = _new_order(client)["order_ref"]
+    r = client.post(f"/shop/{TENANT}/orders/{ref}/payment/paypal/capture",
+                    json={"paypalOrderId": "NOT-BOUND-FOR-THIS-ORDER"}, headers={})
+    assert r.status_code == 409, r.text
+    events = client.app.state.drivers.orders._events()
+    assert not any(e.get("record") == "payment_received" and e.get("order_ref") == ref
+                   for e in events)
+
+
+def test_paypal_capture_rejected_after_cancel(shop):
+    """已取消订单不可捕获收款。"""
+    client, *_ = shop
+    ref = _new_order(client)["order_ref"]
+    client.post(f"/shop/{TENANT}/orders/{ref}/cancel", headers={})
+    r = client.post(f"/shop/{TENANT}/orders/{ref}/payment/paypal/capture",
+                    json={"paypalOrderId": "X"}, headers={})
+    assert r.status_code == 409, r.text
