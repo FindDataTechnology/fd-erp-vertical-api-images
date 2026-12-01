@@ -13,6 +13,8 @@
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 from .commerce_profile import (
@@ -50,10 +52,34 @@ class _InternalBookingAdapter(BookingSourceAdapter):
 class HotelOps:
     """单店预订生命周期 + 夜审编排。多门店 = 每店一个实例。"""
 
-    def __init__(self, hotel_id: str):
+    def __init__(self, hotel_id: str, *, kernel: Any = None,
+                 data_dir: str | Path | None = None):
         self._hotel = hotel_id
+        self._kernel = kernel
         self._inventory = RoomInventory()
         self._bookings: list[dict[str, Any]] = []
+        self._path = (Path(data_dir) / f"hotel-bookings-{hotel_id}.jsonl"
+                      if data_dir else None)
+        self._load()
+
+    def _load(self) -> None:
+        if self._path is None or not self._path.is_file():
+            return
+        for line in self._path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                self._bookings.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+
+    def _persist(self, booking: dict[str, Any]) -> None:
+        if self._path is None:
+            return
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        with self._path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(booking, ensure_ascii=False, default=str) + "\n")
 
     # ---- 房态 ----
 
@@ -94,7 +120,14 @@ class HotelOps:
                            "nights": payload["room_nights"],
                            "room_revenue": amount,
                            "ancillary_revenue": ancillary_revenue}}
+        # 三面共享单一事实：预订经内核导入车道写一条 hotel.booking_recorded
+        # （ingest 即接受；同 stable_id 幂等）。ERP 对账/交易面/营销都按 order_ref 引用它。
+        if self._kernel is not None:
+            booking["event"] = self._kernel.ingest_event(
+                "hotel.booking_recorded", booking["stable_id"], at, payload,
+                source_ref=booking["stable_id"])
         self._bookings.append(booking)
+        self._persist(booking)
         return booking
 
     def bookings(self) -> list[dict[str, Any]]:

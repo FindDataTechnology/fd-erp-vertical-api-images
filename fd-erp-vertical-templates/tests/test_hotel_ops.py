@@ -56,6 +56,33 @@ def test_book_rejects_duplicate_order_ref():
                  currency="CNY", at="2026-12-01T00:00:00Z", by="front")
 
 
+def test_booking_emits_single_kernel_event():
+    class _FakeKernel:
+        def __init__(self): self.calls = []
+        def ingest_event(self, et, sid, occurred_at, payload, source_ref=None):
+            self.calls.append((et, sid, payload)); return {"id": len(self.calls)}
+    k = _FakeKernel()
+    ops = HotelOps("h1", kernel=k)
+    ops.set_availability("deluxe", "2026-12-01", 1, by="ops")
+    b = ops.book(order_ref="BK-1", channel="meituan", room_type="deluxe",
+                 checkin="2026-12-01", checkout="2026-12-02", amount="100",
+                 currency="CNY", at="2026-12-01T00:00:00Z", by="front")
+    assert k.calls and k.calls[0][0] == "hotel.booking_recorded"
+    assert k.calls[0][1] == "booking:meituan:h1:BK-1"
+    assert k.calls[0][2]["order_ref"] == "BK-1"
+    assert b["event"]["id"] == 1
+
+
+def test_bookings_persist_across_instances(tmp_path):
+    ops = HotelOps("h1", data_dir=tmp_path)
+    ops.set_availability("deluxe", "2026-12-01", 1, by="ops")
+    ops.book(order_ref="BK-1", channel="direct", room_type="deluxe",
+             checkin="2026-12-01", checkout="2026-12-02", amount="100",
+             currency="CNY", at="2026-12-01T00:00:00Z", by="front")
+    ops2 = HotelOps("h1", data_dir=tmp_path)  # 新实例从落盘恢复
+    assert [b["order_ref"] for b in ops2.bookings()] == ["BK-1"]
+
+
 def test_nightly_close_integrates_bookings_and_settlements(monkeypatch):
     monkeypatch.setenv("ERP_BYOK_PAY_SYNTHETIC", "1")
     ops = _ops_with_rooms()
