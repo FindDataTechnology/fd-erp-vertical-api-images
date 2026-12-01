@@ -1,0 +1,61 @@
+{
+ "schema": "ecommerce-capability-matrix/v1",
+ "vertical": "hotel-chain",
+ "updated_at": "2026-12-01",
+ "version": "1.0.0",
+ "review_window_days": {},
+ "platforms": [
+  {
+   "key": "meituan",
+   "display_zh": "美团（OTA 酒旅）",
+   "display_en": "Meituan (OTA travel)",
+   "channel_kind": "platform_api",
+   "connector": "meituan",
+   "flows": {
+    "orders": {"status": "unmapped", "channel": "meituan.query_travel", "reason": "美团目录仅 query_travel（酒旅查询），预订/结算未接通；未接 live，不计为 available"},
+    "settlements": {"status": "unmapped", "channel": "meituan.download_bill", "reason": "美团无结算读取动作（目录仅 query_travel），结算经导出文件通道"}
+   }
+  },
+  {
+   "key": "apaleo",
+   "display_zh": "apaleo（酒店 PMS 房态）",
+   "display_en": "apaleo (hotel PMS room state)",
+   "channel_kind": "platform_api",
+   "connector": "apaleo",
+   "flows": {
+    "inventory": {"status": "unmapped", "channel": "apaleo.get_unit", "reason": "PMS 房态只读面未接 live（get_unit/get_property/count_units 在目录，未跑真实读取）"},
+    "orders": {"status": "unmapped", "channel": "apaleo.get_property", "reason": "PMS 不产订单事实；订单来自 OTA/直连"}
+   }
+  },
+  {
+   "key": "wechatpay",
+   "display_zh": "微信支付商户侧",
+   "display_en": "WeChat Pay (merchant side)",
+   "channel_kind": "platform_api",
+   "connector": "wechatpay",
+   "flows": {
+    "settlements": {"status": "unmapped", "channel": "wechatpay.download_bill", "reason": "商户侧结算读取动作在目录，未跑真实结算单下载（未实测不宣称 live）"}
+   }
+  },
+  {
+   "key": "alipay",
+   "display_zh": "支付宝商户侧",
+   "display_en": "Alipay (merchant side)",
+   "channel_kind": "platform_api",
+   "connector": "alipay",
+   "flows": {
+    "settlements": {"status": "unmapped", "channel": "alipay.download_settlement_bill", "reason": "结算读取动作在目录，未实测"}
+   }
+  },
+  {
+   "key": "unionpay",
+   "display_zh": "银联商户侧",
+   "display_en": "UnionPay (merchant side)",
+   "channel_kind": "platform_api",
+   "connector": "unionpay",
+   "flows": {
+    "settlements": {"status": "unmapped", "channel": "unionpay.download_settlement_bill", "reason": "结算读取动作在目录，需真实商户凭证实测"}
+   }
+  }
+ ]
+}

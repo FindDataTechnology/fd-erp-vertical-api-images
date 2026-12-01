@@ -26,6 +26,11 @@
    "kind": "report-preset",
    "path": "report-preset/preset.json",
    "version": "1.0.0"
+  },
+  "capability_matrix": {
+   "kind": "capability-matrix",
+   "path": "capability-matrix.json",
+   "version": "1.0.0"
   }
  },
  "constraints": {

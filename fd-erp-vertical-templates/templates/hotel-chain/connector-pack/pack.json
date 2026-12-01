@@ -140,5 +140,78 @@
    "notes": "Publish-ready source (not yet published; packId not minted). Hotel connector pack: OTA/PMS per-store BYOK; unadapted channels fall back to export-file; merchant payment (WeChat Pay/Alipay/UnionPay) framework ready, not claimed live until measured; read-only, no fund-execution surface."
   }
  },
- "notes": "publish-ready 源清单（未上架，packId 未铸造）。酒店连接器包：OTA/PMS 逐店 BYOK 开通，未适配走导出文件替代通道；收款商户侧（微信支付/支付宝/银联）框架就绪、未实测不宣称 live；只读滩头零写入、无资金执行面。"
+ "notes": "publish-ready 源清单（未上架，packId 未铸造）。酒店连接器包：OTA/PMS 逐店 BYOK 开通，未适配走导出文件替代通道；收款商户侧（微信支付/支付宝/银联）框架就绪、未实测不宣称 live；只读滩头零写入、无资金执行面。",
+ "capability": {
+  "source": "capability-matrix.json",
+  "fingerprint": "sha256:d04f3d071603587560ac4858d765c54762eb855de969626629e4b8bd07cb0e32",
+  "platforms": {
+   "alipay": {
+    "display_zh": "支付宝商户侧",
+    "display_en": "Alipay (merchant side)",
+    "connector": "alipay",
+    "flows": {
+     "settlements": {
+      "status": "unmapped",
+      "reason": "结算读取动作在目录，未实测"
+     }
+    }
+   },
+   "apaleo": {
+    "display_zh": "apaleo（酒店 PMS 房态）",
+    "display_en": "apaleo (hotel PMS room state)",
+    "connector": "apaleo",
+    "flows": {
+     "inventory": {
+      "status": "unmapped",
+      "reason": "PMS 房态只读面未接 live（get_unit/get_property/count_units 在目录，未跑真实读取）"
+     },
+     "orders": {
+      "status": "unmapped",
+      "reason": "PMS 不产订单事实；订单来自 OTA/直连"
+     }
+    }
+   },
+   "meituan": {
+    "display_zh": "美团（OTA 酒旅）",
+    "display_en": "Meituan (OTA travel)",
+    "connector": "meituan",
+    "flows": {
+     "orders": {
+      "status": "unmapped",
+      "reason": "美团目录仅 query_travel（酒旅查询），预订/结算未接通；未接 live，不计为 available"
+     },
+     "settlements": {
+      "status": "unmapped",
+      "reason": "美团无结算读取动作（目录仅 query_travel），结算经导出文件通道"
+     }
+    }
+   },
+   "unionpay": {
+    "display_zh": "银联商户侧",
+    "display_en": "UnionPay (merchant side)",
+    "connector": "unionpay",
+    "flows": {
+     "settlements": {
+      "status": "unmapped",
+      "reason": "结算读取动作在目录，需真实商户凭证实测"
+     }
+    }
+   },
+   "wechatpay": {
+    "display_zh": "微信支付商户侧",
+    "display_en": "WeChat Pay (merchant side)",
+    "connector": "wechatpay",
+    "flows": {
+     "settlements": {
+      "status": "unmapped",
+      "reason": "商户侧结算读取动作在目录，未跑真实结算单下载（未实测不宣称 live）"
+     }
+    }
+   }
+  }
+ },
+ "_generated_from": {
+  "generator": "scripts/gen_capability_artifacts.py",
+  "fingerprint": "sha256:d04f3d071603587560ac4858d765c54762eb855de969626629e4b8bd07cb0e32"
+ }
 }

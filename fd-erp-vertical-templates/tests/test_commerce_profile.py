@@ -4,8 +4,8 @@ from __future__ import annotations
 import pytest
 
 from fd_erp_vertical_templates.commerce_profile import (
-    PROFILES, check_availability, get_profile, hotel_booking_event_payload,
-    validate_order)
+    PROFILES, check_availability, checkout_handoff, get_profile,
+    hotel_booking_event_payload, validate_order)
 from fd_erp_vertical_templates.errors import TemplateError
 from fd_erp_vertical_templates.recon.hotel import RoomInventory
 
@@ -63,3 +63,19 @@ def test_booking_payload_computes_room_nights_and_has_kernel_required_fields():
         assert required in payload
     assert payload["room_nights"] == 2
     assert payload["ancillary_revenue"] == "20"
+
+
+def test_checkout_handoff_points_to_storefront_and_never_collects_payment():
+    p = get_profile("hotel-chain")
+    out = checkout_handoff(p, storefront_base="https://shop.example/h/acme",
+                           order_ref="BK-9", attrs=HOTEL_ATTRS)
+    assert out["collects_payment"] is False
+    assert "/checkout?" in out["url"] and "order_ref=BK-9" in out["url"]
+    assert "预付" in out["label"]
+
+
+def test_checkout_handoff_rejects_missing_attr():
+    p = get_profile("hotel-chain")
+    with pytest.raises(TemplateError):
+        checkout_handoff(p, storefront_base="https://s", order_ref="X",
+                         attrs={k: v for k, v in HOTEL_ATTRS.items() if k != "checkin"})

@@ -118,3 +118,29 @@ def hotel_booking_event_payload(*, order_ref: str, amount: str, currency: str,
     if guest_ref:
         payload["guest_ref"] = guest_ref
     return payload
+
+
+#: 交接跳转标签：明确「到店面页面完成预付」，不在适配器内收款。
+HANDOFF_LABEL_ZH = "到店面页面完成预付下单（资金由店面持牌通道收取，本层不代收）"
+
+
+def checkout_handoff(profile: CommerceProfile, *, storefront_base: str,
+                     order_ref: str, attrs: dict[str, Any]) -> dict[str, Any]:
+    """交接动作：返回店面预付页地址 + 标签。MUST NOT 在此发起任何支付/代收。
+
+    - 校验下单属性（缺必填即拒），日历占用型同时校验区间；
+    - URL 指向店面页面（携带订单/房型/区间参数），由店面完成预付；
+    - 返回值显式带 `collects_payment: false`，任何下游不得据此发起资金动作。
+    """
+    validate_order(profile, attrs)
+    base = str(storefront_base or "").rstrip("/")
+    if not base:
+        raise TemplateError("INVALID_ARGUMENT", "checkout_handoff 需要 storefront_base")
+    from urllib.parse import urlencode
+    params = {"order_ref": order_ref}
+    for key in profile.required_attrs:
+        if attrs.get(key) is not None:
+            params[key] = str(attrs[key])
+    url = f"{base}/checkout?{urlencode(params)}"
+    return {"action": profile.fulfillment_action, "url": url,
+            "label": HANDOFF_LABEL_ZH, "collects_payment": False}

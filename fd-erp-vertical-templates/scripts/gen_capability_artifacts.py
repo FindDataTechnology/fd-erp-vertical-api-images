@@ -37,6 +37,13 @@ SECTION_FLOW = {
     "inventory": "inventory",
 }
 
+#: 酒店报表段键 → 矩阵流（flows=预订流；receipts=渠道收款/OTA 结算；occupancy=房态）。
+HOTEL_SECTION_FLOW = {
+    "flows": "orders",
+    "receipts": "settlements",
+    "occupancy": "inventory",
+}
+
 
 def _dump(path: Path, body: dict) -> None:
     path.write_text(json.dumps(body, ensure_ascii=False, indent=1) + "\n",
@@ -376,19 +383,86 @@ def generate_pack(matrix: CapabilityMatrix) -> dict:
     return pack
 
 
+def _cells_by_platform(matrix: CapabilityMatrix) -> dict[str, dict]:
+    """矩阵里实际存在的 (平台, 流) 逐格 → capability 段（只含矩阵有的格）。"""
+    out: dict[str, dict] = {}
+    for (platform, flow), cell in sorted(matrix.cells.items()):
+        meta = matrix.platform_meta(platform)
+        info = out.setdefault(platform, {
+            "display_zh": meta.get("display_zh", platform),
+            "display_en": meta.get("display_en", platform),
+            "connector": meta.get("connector"), "flows": {}})
+        info["flows"][flow] = {"status": cell.status, "reason": cell.reason}
+    return out
+
+
+def generate_hotel(template_dir: Path) -> tuple[dict, dict]:
+    """酒店模板的派生资产：preset 绑腿 + 指纹；pack capability 逐格同矩阵。
+
+    只设 capability_check 需要的派生关系（指纹、leg_flow、pack capability 逐格），
+    不做跨境那套四语市场卡——酒店能力面当前全 unmapped，措辞由 reason 承载。
+    """
+    matrix = load_matrix(template_dir / "capability-matrix.json")
+    fp = matrix.fingerprint()
+
+    preset = json.loads((template_dir / "report-preset" / "preset.json")
+                        .read_text(encoding="utf-8"))
+    legs: dict[str, dict] = {}
+    for leg, flow in HOTEL_SECTION_FLOW.items():
+        by = {k: (matrix.cells.get((k, flow)).status
+                  if matrix.cells.get((k, flow)) else "unmapped")
+              for k in matrix.platform_keys()}
+        legs[leg] = {"flow": flow, "by_platform": by,
+                     "supplied_by_any": any(s == STATUS_AVAILABLE for s in by.values())}
+    for rep in preset.get("reports", []):
+        for sec in rep.get("sections", []):
+            leg = sec.get("key")
+            if leg in legs:
+                sec["leg_flow"] = legs[leg]["flow"]
+                sec["availability_source"] = "capability-matrix"
+                if not legs[leg]["supplied_by_any"]:
+                    sec["unavailable_reason_template"] = (
+                        f"不可得：当前无通道提供该数据腿（见能力矩阵 {legs[leg]['flow']}）")
+    preset["leg_capability"] = legs
+    preset["capability_source"] = {
+        "path": "capability-matrix.json", "fingerprint": fp,
+        "rule": "报表腿的可得性以矩阵为准；不可得腿保留位置并标原因，禁止置 0 或省略"}
+    preset["_generated_from"] = {"generator": "scripts/gen_capability_artifacts.py",
+                                 "fingerprint": fp}
+
+    pack = json.loads((template_dir / "connector-pack" / "pack.json")
+                      .read_text(encoding="utf-8"))
+    pack["capability"] = {"source": "capability-matrix.json", "fingerprint": fp,
+                          "platforms": _cells_by_platform(matrix)}
+    pack["_generated_from"] = {"generator": "scripts/gen_capability_artifacts.py",
+                               "fingerprint": fp}
+    return preset, pack
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(prog="gen_capability_artifacts")
     ap.add_argument("--check", action="store_true",
                     help="只检查产物是否与矩阵同步（不同步退出码 1）")
+    ap.add_argument("--template", default="templates/crossborder",
+                    help="模板目录（缺省 crossborder；其他行业走 hotel 轻量派生）")
     args = ap.parse_args()
+    tdir = REPO / args.template
 
-    matrix = load_matrix(MATRIX_PATH)
-    preset = generate_preset(matrix)
-    pack = generate_pack(matrix)
+    if tdir.name == "crossborder":
+        matrix = load_matrix(tdir / "capability-matrix.json")
+        targets = [(tdir / "report-preset" / "preset.json", generate_preset(matrix)),
+                   (tdir / "connector-pack" / "pack.json", generate_pack(matrix))]
+        review_path = tdir / "REVIEW-PENDING.md"
+    else:
+        preset, pack = generate_hotel(tdir)
+        matrix = load_matrix(tdir / "capability-matrix.json")
+        targets = [(tdir / "report-preset" / "preset.json", preset),
+                   (tdir / "connector-pack" / "pack.json", pack)]
+        review_path = None
 
     if args.check:
         stale = []
-        for path, body in ((PRESET_PATH, preset), (PACK_PATH, pack)):
+        for path, body in targets:
             current = json.loads(path.read_text(encoding="utf-8"))
             if current.get("_generated_from", {}).get("fingerprint") != \
                     body["_generated_from"]["fingerprint"]:
@@ -400,11 +474,11 @@ def main() -> int:
         print(f"产物与矩阵同步：{matrix.fingerprint()}")
         return 0
 
-    _dump(PRESET_PATH, preset)
-    _dump(PACK_PATH, pack)
-    REVIEW_PENDING_PATH.write_text(render_review_pending(matrix), encoding="utf-8")
-    print(f"已重生成：{PRESET_PATH.relative_to(REPO)}、{PACK_PATH.relative_to(REPO)}、"
-          f"{REVIEW_PENDING_PATH.relative_to(REPO)}")
+    for path, body in targets:
+        _dump(path, body)
+    if review_path is not None:
+        review_path.write_text(render_review_pending(matrix), encoding="utf-8")
+    print(f"已重生成：{', '.join(str(p.relative_to(REPO)) for p, _ in targets)}")
     print(f"矩阵指纹：{matrix.fingerprint()}（{matrix.summary()}）")
     return 0
 
