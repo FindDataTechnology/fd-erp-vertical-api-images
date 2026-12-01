@@ -1,9 +1,9 @@
 {
-  "purpose": "fd-erp-vertical-api 出片快照源：Dockerfile 要求上下文同时含三个同级包目录",
+  "purpose": "fd-erp-vertical-api 出片快照源：Dockerfile 要求上下文同时含 fd-erp-vertical-api/fd-erp-vertical-templates/fd-shop-directory 三同级包目录",
   "components": {
-    "fd-erp-vertical-api": "229c9a441017c033fad2007c7fea36787dc988ec",
-    "fd-erp-vertical-templates": "3b889d4281c2518c80d3095c3e3b39f9e5d28a3f",
+    "fd-erp-vertical-api": "f935c0a33d72df1bad1f035d1012051cf46d7537",
+    "fd-erp-vertical-templates": "9533f6c8a54a8011db8b1148d88438be67013927",
     "fd-shop-directory": "cffbd8f5d0c47843148d629826938c7f0ceba224"
   },
-  "note": "根 scripts/ci-smoke.sh 是 fd-erp-vertical-api/scripts/ci-smoke.sh 的副本"
+  "root_scripts_note": "根 scripts/ci-smoke.sh 是 fd-erp-vertical-api/scripts/ci-smoke.sh 的副本（池按上下文根找它）"
 }

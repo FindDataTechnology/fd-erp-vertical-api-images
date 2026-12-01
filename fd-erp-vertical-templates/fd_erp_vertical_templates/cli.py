@@ -42,6 +42,7 @@ def _run_audit() -> int:
         REPO_ROOT / "templates" / "crossborder",
         REPO_ROOT / "templates" / "restaurant-chain",
         REPO_ROOT / "templates" / "supply-chain",
+        REPO_ROOT / "templates" / "hotel-chain",
     ])
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report["ok"] else 1

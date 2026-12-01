@@ -32,6 +32,11 @@
 | `crossborder` | `merchant-erp-store` | `merchant_erp`（按厂商落地为实名 provider，如 `wangdiantong`） | `list_orders`, `list_settlements`, `list_inventory` | 国内三腿；**库存腿唯一来源**，国内三方对账缺此腿不成立 |
 | `supply-chain` | `midplatform-file` | `file-service` | `create_upload_url`, `confirm_upload`, `get_download_url`, `list_files` | 供应商发票影像件：预签名直传 → 确认 → 下载/列表（establish-ai-native-ecommerce-stack 3.2）；owner 域隔离 `erp:<tenant>:sp-invoice` |
 | `supply-chain` | `platform-notify` | `inapp-notify` | `send_broadcast` | 对账单推送（底座端内消息通道）；留痕=网关广播账本，客户确认仍走 UE 确认门（3.2） |
+| `hotel-chain` | `ota-booking` | `meituan` | `query_travel` | 酒旅/预订查询只读；meituan 目录仅 query_travel，OTA 结算单经导出文件通道（未适配不冒充自动接入） |
+| `hotel-chain` | `pms-rooms` | `apaleo` | `get_unit`, `get_property`, `count_units` | 房态单元/物业只读；无 PMS 客户以导出通道提供房态快照 |
+| `hotel-chain` | `payments-merchant` | `wechatpay` | `download_bill`, `query_transaction` | 商户侧结算流水/交易查询；备选 `alipay`（`download_settlement_bill`, `query_trade`）、`unionpay`（`download_settlement_bill`, `query_transaction`） |
+| `hotel-chain` | `payments-alipay` | `alipay` | `download_settlement_bill`, `query_trade` | 支付宝商户侧结算只读 |
+| `hotel-chain` | `payments-unionpay` | `unionpay` | `download_settlement_bill`, `query_transaction` | 银联商户侧结算只读（商户号+签名证书） |
 
 > 2026-11-10 起本表的承担动作必须与能力矩阵同步：`list_payouts` 未在目录落地前，
 > 矩阵 `shopify.settlements` 保持 `unmapped`（可接未接），不得对外说「已支持收款对账」。

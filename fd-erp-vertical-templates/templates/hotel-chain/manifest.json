@@ -1,0 +1,87 @@
+{
+ "schema": "erp-vertical-template/v1",
+ "vertical": "hotel-chain",
+ "name_zh": "酒店连锁对账模板",
+ "name_en": "Hotel Chain Reconciliation Template",
+ "version": "1.0.0",
+ "description_zh": "行业模板四件套：连接器 pack（OTA 预订/渠道结算读取 + PMS 房态通道 + 门店收款商户侧）+ 夜审日结舰队蓝图（巡检/核对/拍板/渠道房态巡检，多门店错峰）+ 科目映射 pack（客房/餐饮/佣金/在途/预收房费对齐内核通用科目）+ 报表 preset（夜审三段/出租率 ADR RevPAR/渠道占比佣金/分成核对/映射看板，缺腿显式降级）。资金红线模板层落死：分成只出核对对账单与核对指令，无任何资金执行工具面。重域（收益管理动态定价/餐饮全流程/房务排班/会员）如实挂账不在范围。",
+ "description_en": "Four-piece hotel chain template: connector pack (OTA booking/settlement read + PMS room-state channel + merchant-side payment) + night-audit daily-close fleet blueprint (watcher/reconciler/approver/channel-ops, staggered per hotel) + account mapping pack + report preset (night-audit three sections, occupancy/ADR/RevPAR, channel mix & commission, share verification, mapping board; unavailability explicitly degraded). Fund red line enforced at template layer: verification data and instructions only, zero fund-execution surface. Heavy domains honestly out of scope.",
+ "assets": {
+  "connector_pack": {
+   "kind": "pack",
+   "path": "connector-pack/pack.json",
+   "version": "1.0.0"
+  },
+  "fleet_blueprint": {
+   "kind": "fleet-blueprint",
+   "path": "night-audit-fleet/template.json",
+   "version": "1.0.0"
+  },
+  "account_mapping_pack": {
+   "kind": "pack",
+   "path": "account-mapping/pack.json",
+   "version": "1.0.0"
+  },
+  "report_preset": {
+   "kind": "report-preset",
+   "path": "report-preset/preset.json",
+   "version": "1.0.0"
+  }
+ },
+ "constraints": {
+  "ledger_access": "kernel-tools-only",
+  "bypass_ledger_forbidden": true,
+  "writeback_lane": "kernel-proposal-whitelist",
+  "external_write": "none"
+ },
+ "pack_v2": {
+  "compatible": true,
+  "note": "连接器/映射 pack 均为 pack v2 形状（fleet 段免自指）；谦面市场安装模板 = 四件一并到位、各件独立升级。"
+ },
+ "i18n": {
+  "en": {
+   "name": "Hotel Chain Reconciliation Template",
+   "description": "Four-piece hotel chain template: OTA/PMS/payment connectors + night-audit fleet + account mapping + report preset (occupancy/ADR/RevPAR/channel mix, unavailability explicitly degraded)."
+  }
+ },
+ "boundaries_zh": {
+  "ota_pms": "OTA/PMS 逐店 BYOK 开通，未适配渠道走导出文件替代通道，不以人工补录冒充自动接入",
+  "payment_channels": "微信支付/支付宝/银联商户侧框架就绪；live 面以实测为准（未实测不宣称）",
+  "fund_red_line": "分账红线：无资金池/代收代付/分账执行任何工具面；分成=核对对账单+核对指令，划转走持牌通道",
+  "heavy_domains": "收益管理动态定价/餐饮全流程/房务排班/会员：当前不提供或按域渐进（见 heavy_domains）"
+ },
+ "heavy_domains": {
+  "membership": {
+   "state": "delivered",
+   "capabilities": ["erp-membership"],
+   "boundaries": [
+    "储值只记商家负债，不写内核分录（过账口径待定）",
+    "无退款/提现/资金池/代付"
+   ]
+  },
+  "labor_scheduling": {
+   "state": "delivered",
+   "capabilities": ["erp-labor-scheduling"],
+   "boundaries": [
+    "只到工时事实；不算薪/不发放/不接考勤硬件"
+   ]
+  },
+  "revenue_management": {
+   "state": "not_delivered",
+   "capabilities": [],
+   "boundaries": [
+    "动态定价/收益优化算法不在模板范围：房价只记录与对账，不做自动调价策略"
+   ]
+  },
+  "fnb_full_flow": {
+   "state": "not_delivered",
+   "capabilities": [],
+   "boundaries": [
+    "餐饮只作为杂费收入入账与对账；点餐/配方/中央厨房走餐饮链模板，不在本模板重造"
+   ]
+  }
+ },
+ "casting": {
+  "generated_by": "hotel-vertical-end-to-end"
+ }
+}

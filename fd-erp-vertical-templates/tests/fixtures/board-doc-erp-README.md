@@ -113,6 +113,7 @@
 <!-- claim-gate:begin:release-status -->
 **发布状态（数据派生，勿手改）**：唯一出处 `publish-record.json`。
 - `crossborder/connector-pack`：已上架 市场 v10（packId `cv0kj9mRHGrz6nNMA7glVg`，2026-11-24）
+- `hotel-chain/connector-pack`：未上架（publish-ready 源清单）
 - `restaurant-chain/connector-pack`：已上架 市场 v10（packId `3RZRBdc66rKdLV5I8tuKIg`，2026-11-24）
 - `supply-chain/connector-pack`：已上架 市场 v11（packId `y8gnMHFMze-Mylsd6JXpkA`，2026-11-24）
 - `erp-site.domain`：已 live——GET https://erp.finddatatech.cloud/ → 200, first 65536 bytes（测量：2026-11-29T13:55:31Z）

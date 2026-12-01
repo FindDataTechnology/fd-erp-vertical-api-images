@@ -1,7 +1,15 @@
 {
   "_comment": "open-connector-mt 的 provider 事实快照。CI 只有本仓 checkout，读不到连接器仓；三态必须能离线推导。刷新：scripts/build_connector_status.py --refresh-fixture。",
-  "count": 11,
+  "count": 15,
   "providers": {
+    "alipay": {
+      "catalog": true,
+      "executor_tests": 2
+    },
+    "apaleo": {
+      "catalog": true,
+      "executor_tests": 0
+    },
     "carrier-portal": {
       "catalog": false,
       "executor_tests": 0
@@ -22,6 +30,10 @@
       "catalog": true,
       "executor_tests": 1
     },
+    "meituan": {
+      "catalog": true,
+      "executor_tests": 0
+    },
     "openboxes": {
       "catalog": true,
       "executor_tests": 1
@@ -37,6 +49,10 @@
     "supplier-portal": {
       "catalog": false,
       "executor_tests": 0
+    },
+    "unionpay": {
+      "catalog": true,
+      "executor_tests": 1
     },
     "wechatpay": {
       "catalog": true,

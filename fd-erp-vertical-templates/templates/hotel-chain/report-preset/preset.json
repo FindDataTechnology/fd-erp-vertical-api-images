@@ -1,0 +1,71 @@
+{
+ "schema": "erp-report-preset/v1",
+ "name": "酒店夜审日报与经营报表 preset",
+ "vertical": "hotel-chain",
+ "version": "1.0.0",
+ "reports": [
+  {
+   "key": "hotel-night-audit",
+   "title_zh": "门店营业日报（三段）",
+   "title_en": "Hotel daily close (three sections)",
+   "kind": "report",
+   "source": "recon driver nightly_close",
+   "sections": [
+    {"key": "flows", "label_zh": "流水", "label_en": "Flows", "metrics": ["booking_flow_count", "room_revenue", "ancillary_revenue", "by_channel"]},
+    {"key": "receipts", "label_zh": "收款", "label_en": "Receipts", "metrics": ["settlement_total", "fee_total", "record_count"]},
+    {"key": "diffs", "label_zh": "差异（四类）", "label_en": "Diffs (four kinds)", "metrics": ["missing_in_right", "extra_in_right", "amount_mismatch", "status_mismatch"]}
+   ],
+   "caliber": "逐店出账；预订流 vs 渠道收款 vs OTA 结算 vs 房态占用四方对齐（按能力矩阵可对齐腿数决定形态）；渠道侧零写入"
+  },
+  {
+   "key": "hotel-occupancy",
+   "title_zh": "出租率与平均房价（ADR/RevPAR）",
+   "title_en": "Occupancy, ADR and RevPAR",
+   "kind": "report",
+   "source": "capability matrix legs + kernel room-night facts",
+   "sections": [
+    {"key": "occupancy", "label_zh": "出租率", "label_en": "Occupancy", "metrics": ["rooms_sold", "rooms_available", "occupancy_rate"]},
+    {"key": "rate", "label_zh": "均价与收益", "label_en": "Rate and yield", "metrics": ["adr", "revpar"]}
+   ],
+   "caliber": "出租率=已售房夜/可售房夜；ADR=客房收入/已售房夜；RevPAR=客房收入/可售房夜。分母为 0 时显式标不可计算，不以 0 填充"
+  },
+  {
+   "key": "hotel-channel-mix",
+   "title_zh": "渠道占比与佣金核对",
+   "title_en": "Channel mix and commission check",
+   "kind": "report",
+   "source": "recon driver commission_diffs",
+   "sections": [
+    {"key": "mix", "label_zh": "渠道占比", "label_en": "Channel mix", "metrics": ["channel_revenue", "channel_share"]},
+    {"key": "commission", "label_zh": "佣金差异", "label_en": "Commission diffs", "metrics": ["fee", "booking_amount", "explained"]}
+   ],
+   "caliber": "每腿由能力矩阵派生：可对齐腿渲染数据，不可得腿显式「不可得（原因）」并保留列位；佣金差异按渠道费率出处解释，无出处如实 unexplained；报表携带矩阵指纹"
+  },
+  {
+   "key": "hotel-share-statement",
+   "title_zh": "分成对账单（核对口径）",
+   "title_en": "Profit-share verification statement",
+   "kind": "report",
+   "source": "recon shares build_share_statement",
+   "sections": [
+    {"key": "rows", "label_zh": "逐店逐日分成", "label_en": "Per-hotel daily shares", "metrics": ["revenue", "fees", "net", "brand_share", "franchisee_share"]},
+    {"key": "instructions", "label_zh": "核对指令数据", "label_en": "Verification instructions", "metrics": ["instruction_id", "amount", "references"]}
+   ],
+   "caliber": "双方可核对；核对指令为持牌分账通道的输入数据；模板无资金执行面（分账红线），划转由品牌方经持牌通道执行"
+  },
+  {
+   "key": "hotel-balance-board",
+   "title_zh": "经营余额看板（映射口径）",
+   "title_en": "Business balance board (mapping caliber)",
+   "kind": "dashboard",
+   "source": "kernel query_balance + account mapping pack",
+   "sections": [
+    {"key": "revenue", "label_zh": "营业收入", "label_en": "Revenue"},
+    {"key": "cost", "label_zh": "成本费用", "label_en": "Costs and expenses"},
+    {"key": "working-capital", "label_zh": "往来与在途", "label_en": "Working capital"}
+   ],
+   "caliber": "呈现层口径：行业科目经科目映射对齐内核通用科目；账本分录零改动"
+  }
+ ],
+ "notes": "重域（收益管理动态定价/餐饮全流程/房务排班/会员）如实挂账；问及如实回答当前交付范围见 manifest heavy_domains。"
+}

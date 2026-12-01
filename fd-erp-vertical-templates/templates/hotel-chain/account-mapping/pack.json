@@ -1,0 +1,48 @@
+{
+ "schema": "erp-vertical-connector-pack/v1",
+ "name": "酒店连锁科目映射包",
+ "version": "1.0.0",
+ "description": "酒店连锁对账模板·科目映射 pack：行业科目（房费收入/餐饮收入/渠道佣金等）对齐内核通用科目最小集，呈现层口径。映射只影响报表与查询呈现，已落账分录零改动；替换映射不改账；MUST NOT 向内核注入行业科目行。",
+ "tags": [
+  "ERP",
+  "酒店连锁",
+  "科目映射",
+  "呈现层"
+ ],
+ "visibility": "public",
+ "category": "facet",
+ "account_mapping": {
+  "schema": "erp-account-mapping/v1",
+  "vertical": "hotel-chain",
+  "version": "1.0.0",
+  "universal_preset_version": "v1",
+  "industry_accounts": [
+   {"code": "H-0001", "name_zh": "客房收入", "name_en": "Room revenue", "maps_to": "4000", "kind": "revenue"},
+   {"code": "H-0002", "name_zh": "餐饮及杂费收入", "name_en": "F&B and ancillary revenue", "maps_to": "4010", "kind": "revenue"},
+   {"code": "H-0003", "name_zh": "营业成本", "name_en": "Cost of sales", "maps_to": "5000", "kind": "expense"},
+   {"code": "H-0004", "name_zh": "渠道佣金", "name_en": "Channel commissions", "maps_to": "5100", "kind": "expense"},
+   {"code": "H-0005", "name_zh": "其他经营费用", "name_en": "Other operating expenses", "maps_to": "5200", "kind": "expense"},
+   {"code": "H-0006", "name_zh": "渠道在途结算款", "name_en": "Channel settlements in transit", "maps_to": "1300", "kind": "asset"},
+   {"code": "H-0007", "name_zh": "应收账款", "name_en": "Accounts receivable", "maps_to": "1100", "kind": "asset"},
+   {"code": "H-0008", "name_zh": "应付账款", "name_en": "Accounts payable", "maps_to": "2000", "kind": "liability"},
+   {"code": "H-0009", "name_zh": "预收房费（订金）", "name_en": "Room deposits (advance)", "maps_to": "2100", "kind": "liability"}
+  ]
+ },
+ "skills": [
+  {
+   "name": "erp-hotel-chain-mapping-discipline",
+   "description": "映射纪律卡：只做呈现层对齐，不向内核注入科目行；替换映射不改已落账分录。"
+  }
+ ],
+ "mcpServers": [],
+ "fleet": {
+  "members": [],
+  "orchestration": {
+   "mode": "presentation"
+  }
+ },
+ "_casting": {
+  "packDependencies": {},
+  "note": "酒店科目映射：客房/餐饮/佣金/在途/预收房费对齐内核通用科目。"
+ }
+}

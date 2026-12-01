@@ -512,8 +512,12 @@ def test_release_status_block_is_derived(claim_gate):
     record = load_record()
     block = claim_gate.render_release_status(claims, record, None)
     for key, entry in record["packs"].items():
-        assert f"v{entry['market_version']}" in block
-        assert entry["pack_id"] in block
+        if entry.get("published"):
+            assert f"v{entry['market_version']}" in block
+            assert entry["pack_id"] in block
+        else:
+            # 未上架包无 market_version/pack_id：派生块如实写「未上架（publish-ready 源清单）」
+            assert f"`{key}`：未上架" in block
     for key, surface in record["surfaces"].items():
         if key == "note":
             continue

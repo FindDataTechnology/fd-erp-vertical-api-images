@@ -26,7 +26,7 @@ ACTIONS_SNAPSHOT = REPO / "tests" / "fixtures" / "connector-binding-actions.json
 
 # 只需要快照"被绑定引用的 provider"的动作集——全目录 1570 家的动作太多，而面级门的判据
 # 只覆盖我们真正声明过的那些（见 docs/connector-binding-surfaces.md）。
-BOUND_PROVIDERS = ("alipay", "kingdee", "meituan", "shopify", "shopify_admin", "wechatpay")
+BOUND_PROVIDERS = ("alipay", "apaleo", "kingdee", "meituan", "shopify", "shopify_admin", "unionpay", "wechatpay")
 
 
 def catalog_dir() -> Path:

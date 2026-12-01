@@ -1,0 +1,144 @@
+{
+ "schema": "erp-vertical-connector-pack/v1",
+ "name": "酒店连锁对账连接器包",
+ "version": "1.0.0",
+ "description": "酒店连锁对账模板·连接器 pack：OTA 预订/结算读取（美团等渠道，逐店授权 BYOK）+ 酒店 PMS/房态通道（apaleo 等，只读）+ 收款渠道商户侧适配（微信支付/支付宝/银联商户侧结算流水，可用面以实测为准，未实测不宣称 live）。凭证逐店授权 BYOK 环境变量注入零落库。只读滩头：对渠道/PMS 侧零写入；无资金执行面（分账红线）。",
+ "tags": [
+  "ERP",
+  "酒店连锁",
+  "对账",
+  "OTA",
+  "PMS",
+  "BYOK"
+ ],
+ "visibility": "public",
+ "category": "facet",
+ "connectors": {
+  "ota_channels": {
+   "model": "framework-pluggable-by-stor",
+   "registered": [
+    "meituan（目录在册，只读）",
+    "export-file（导出文件替代通道）"
+   ],
+   "per_store_authorization": "ERP_BYOK_OTA_<渠道>_<店> 环境变量，逐店开通",
+   "fallback": "未适配渠道：商户后台导出 CSV → 导出文件通道（不以人工补录冒充自动接入）",
+   "writes_external": false
+  },
+  "pms_channels": {
+   "registered": [
+    "apaleo（目录在册，只读房态/预订）",
+    "export-file（导出文件替代通道）"
+   ],
+   "credential_env": "ERP_BYOK_PMS_<厂商>_<店>",
+   "note": "房态占用流优先读 PMS；无 PMS 的客户以导出通道提供房态快照",
+   "writes_external": false
+  },
+  "payment_channels": {
+   "framework_channels": [
+    "wechat-pay",
+    "alipay",
+    "unionpay",
+    "synthetic"
+   ],
+   "live_surfaces": {},
+   "note": "框架就绪；live 面须实测证据后声明（spec 只约束行为不预设接口）",
+   "credential_env": "ERP_BYOK_PAY_<渠道>",
+   "writes_external": false
+  }
+ },
+ "connector_bindings": [
+  {
+   "key": "ota-booking",
+   "external_system": "OTA 预订渠道（美团等，逐店授权）",
+   "surface": "酒旅/预订查询只读（query_travel）",
+   "direction": "read-only",
+   "credential": "BYOK：ERP_BYOK_OTA_<渠道>_<店>（逐店授权，凭证不出库）",
+   "note": "美团目录仅 query_travel（酒旅）可用；结算单经导出文件通道，未适配渠道不以人工补录冒充自动接入。",
+   "provider": "meituan",
+   "providerRole": false,
+   "allowOperations": [
+    "read"
+   ],
+   "optional": true
+  },
+  {
+   "key": "pms-rooms",
+   "external_system": "酒店 PMS / 房态通道（apaleo 等）",
+   "surface": "房态单元/物业只读（get_unit / get_property / count_units）",
+   "direction": "read-only",
+   "credential": "BYOK：ERP_BYOK_PMS_<厂商>_<店>",
+   "note": "房态占用流优先读 PMS；无 PMS 客户以导出通道提供房态快照。",
+   "provider": "apaleo",
+   "providerRole": false,
+   "allowOperations": [
+    "read"
+   ],
+   "optional": true
+  },
+  {
+   "key": "payments-merchant",
+   "external_system": "收款渠道（微信支付/支付宝/银联，商户侧）",
+   "surface": "商户侧结算流水 + 手续费明细只读",
+   "direction": "read-only",
+   "credential": "BYOK：ERP_BYOK_PAY_<渠道>",
+   "note": "可用面以实测为准，未实测不宣称 live；目录里 wechatpay/alipay/unionpay 均有商户侧结算读取动作。",
+   "provider": "wechatpay",
+   "providerRole": false,
+   "allowOperations": [
+    "read"
+   ],
+   "optional": true
+  },
+  {
+   "key": "payments-alipay",
+   "external_system": "支付宝商户侧",
+   "surface": "结算流水只读",
+   "direction": "read-only",
+   "credential": "BYOK：ERP_BYOK_PAY_alipay",
+   "provider": "alipay",
+   "providerRole": false,
+   "allowOperations": [
+    "read"
+   ],
+   "optional": true
+  },
+  {
+   "key": "payments-unionpay",
+   "external_system": "银联商户侧",
+   "surface": "结算流水只读（download_settlement_bill / query_transaction）",
+   "direction": "read-only",
+   "credential": "BYOK custom_credential（商户号+签名证书+验签证书）",
+   "provider": "unionpay",
+   "providerRole": false,
+   "allowOperations": [
+    "read"
+   ],
+   "optional": true
+  }
+ ],
+ "skills": [
+  {
+   "name": "erp-hotel-chain-connector-discipline",
+   "description": "连接器纪律卡：外部系统对接只经连接器载体；BYOK 凭证零落库零日志；OTA/PMS/渠道侧零写入；未接通如实 NOT_WIRED，未适配走导出文件通道不冒充自动接入。"
+  }
+ ],
+ "mcpServers": [],
+ "fleet": {
+  "members": [],
+  "orchestration": {
+   "mode": "handoff"
+  }
+ },
+ "_casting": {
+  "packDependencies": {},
+  "note": "publish-ready 源清单（未上架，packId 未铸造）。酒店连接器骨架，由 hotel-vertical-end-to-end 铸出；逐店 BYOK 开通，未接通渠道走导出文件通道。"
+ },
+ "i18n": {
+  "en": {
+   "name": "Hotel Chain connector pack",
+   "description": "Hotel chain template connector pack: OTA booking/settlement read (Meituan etc., per-store BYOK) + PMS room-state channel (apaleo etc., read-only) + merchant-side payment settlement (WeChat Pay/Alipay/UnionPay). Read-only beachhead, zero write to channel/PMS side, no fund-execution surface.",
+   "notes": "Publish-ready source (not yet published; packId not minted). Hotel connector pack: OTA/PMS per-store BYOK; unadapted channels fall back to export-file; merchant payment (WeChat Pay/Alipay/UnionPay) framework ready, not claimed live until measured; read-only, no fund-execution surface."
+  }
+ },
+ "notes": "publish-ready 源清单（未上架，packId 未铸造）。酒店连接器包：OTA/PMS 逐店 BYOK 开通，未适配走导出文件替代通道；收款商户侧（微信支付/支付宝/银联）框架就绪、未实测不宣称 live；只读滩头零写入、无资金执行面。"
+}

@@ -41,6 +41,17 @@
   }
  },
  "packs": {
+  "hotel-chain/connector-pack": {
+   "asset": "connector-pack/pack.json",
+   "published": false,
+   "derivation": "applied",
+   "pack_version": "1.0.0",
+   "notes": {
+    "notes": "酒店连接器包：OTA/PMS 逐店 BYOK 开通，未适配走导出文件替代通道；收款商户侧（微信支付/支付宝/银联）框架就绪、未实测不宣称 live；只读滩头零写入、无资金执行面。",
+    "notes_en": "Hotel connector pack: OTA/PMS per-store BYOK; unadapted channels fall back to export-file; merchant payment (WeChat Pay/Alipay/UnionPay) framework ready, not claimed live until measured; read-only, no fund-execution surface.",
+    "casting": "酒店连接器骨架，由 hotel-vertical-end-to-end 铸出；逐店 BYOK 开通，未接通渠道走导出文件通道。"
+   }
+  },
   "supply-chain/connector-pack": {
    "asset": "connector-pack/pack.json",
    "published": true,

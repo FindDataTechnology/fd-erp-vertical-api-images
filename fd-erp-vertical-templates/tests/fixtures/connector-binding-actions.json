@@ -11,6 +11,124 @@
         "operationType": "read"
       }
     ],
+    "apaleo": [
+      {
+        "name": "archive_property",
+        "operationType": "destructive"
+      },
+      {
+        "name": "check_property_exists",
+        "operationType": "read"
+      },
+      {
+        "name": "check_unit_attribute_exists",
+        "operationType": "read"
+      },
+      {
+        "name": "check_unit_exists",
+        "operationType": "read"
+      },
+      {
+        "name": "check_unit_group_exists",
+        "operationType": "read"
+      },
+      {
+        "name": "clone_property",
+        "operationType": "write"
+      },
+      {
+        "name": "count_properties",
+        "operationType": "read"
+      },
+      {
+        "name": "count_unit_groups",
+        "operationType": "read"
+      },
+      {
+        "name": "count_units",
+        "operationType": "read"
+      },
+      {
+        "name": "create_multiple_units",
+        "operationType": "write"
+      },
+      {
+        "name": "create_property",
+        "operationType": "write"
+      },
+      {
+        "name": "create_unit",
+        "operationType": "write"
+      },
+      {
+        "name": "create_unit_attribute",
+        "operationType": "write"
+      },
+      {
+        "name": "create_unit_group",
+        "operationType": "write"
+      },
+      {
+        "name": "delete_unit",
+        "operationType": "destructive"
+      },
+      {
+        "name": "delete_unit_attribute",
+        "operationType": "destructive"
+      },
+      {
+        "name": "delete_unit_group",
+        "operationType": "destructive"
+      },
+      {
+        "name": "get_property",
+        "operationType": "read"
+      },
+      {
+        "name": "get_unit",
+        "operationType": "read"
+      },
+      {
+        "name": "get_unit_attribute",
+        "operationType": "read"
+      },
+      {
+        "name": "get_unit_group",
+        "operationType": "read"
+      },
+      {
+        "name": "list_properties",
+        "operationType": "read"
+      },
+      {
+        "name": "list_supported_countries",
+        "operationType": "read"
+      },
+      {
+        "name": "list_unit_attributes",
+        "operationType": "read"
+      },
+      {
+        "name": "list_unit_groups",
+        "operationType": "read"
+      },
+      {
+        "name": "list_units",
+        "operationType": "read"
+      },
+      {
+        "name": "move_property_to_live",
+        "operationType": "write"
+      },
+      {
+        "name": "replace_unit_group",
+        "operationType": "destructive"
+      },
+      {
+        "name": "reset_property_data",
+        "operationType": "destructive"
+      }
+    ],
     "kingdee": [
       {
         "name": "allocate_records",
@@ -229,6 +347,16 @@
       {
         "name": "update_product",
         "operationType": "write"
+      }
+    ],
+    "unionpay": [
+      {
+        "name": "download_settlement_bill",
+        "operationType": "read"
+      },
+      {
+        "name": "query_transaction",
+        "operationType": "read"
       }
     ],
     "wechatpay": [

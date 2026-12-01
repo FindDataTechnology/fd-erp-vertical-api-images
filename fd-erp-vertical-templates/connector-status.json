@@ -66,6 +66,168 @@
     },
     {
       "binding_keys": [
+        "payments-alipay"
+      ],
+      "external_system": "支付宝商户侧",
+      "missing": [
+        "live"
+      ],
+      "optional": true,
+      "provider": "alipay",
+      "provider_role": false,
+      "state": "not_connected",
+      "states": {
+        "catalog": {
+          "evidence": "open-connector-mt/catalog/apps/alipay.json",
+          "ok": true
+        },
+        "executor_tests": {
+          "evidence": "open-connector-mt/src/providers/alipay/*.test.ts (2)",
+          "ok": true
+        },
+        "live": {
+          "accepted_at": null,
+          "detail": null,
+          "evidence": null,
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
+        }
+      },
+      "template": "hotel-chain"
+    },
+    {
+      "binding_keys": [
+        "pms-rooms"
+      ],
+      "external_system": "酒店 PMS / 房态通道（apaleo 等）",
+      "missing": [
+        "executor_tests",
+        "live"
+      ],
+      "optional": true,
+      "provider": "apaleo",
+      "provider_role": false,
+      "state": "not_connected",
+      "states": {
+        "catalog": {
+          "evidence": "open-connector-mt/catalog/apps/apaleo.json",
+          "ok": true
+        },
+        "executor_tests": {
+          "evidence": null,
+          "ok": false
+        },
+        "live": {
+          "accepted_at": null,
+          "detail": null,
+          "evidence": null,
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
+        }
+      },
+      "template": "hotel-chain"
+    },
+    {
+      "binding_keys": [
+        "ota-booking"
+      ],
+      "external_system": "OTA 预订渠道（美团等，逐店授权）",
+      "missing": [
+        "executor_tests",
+        "live"
+      ],
+      "optional": true,
+      "provider": "meituan",
+      "provider_role": false,
+      "state": "not_connected",
+      "states": {
+        "catalog": {
+          "evidence": "open-connector-mt/catalog/apps/meituan.json",
+          "ok": true
+        },
+        "executor_tests": {
+          "evidence": null,
+          "ok": false
+        },
+        "live": {
+          "accepted_at": null,
+          "detail": null,
+          "evidence": null,
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
+        }
+      },
+      "template": "hotel-chain"
+    },
+    {
+      "binding_keys": [
+        "payments-unionpay"
+      ],
+      "external_system": "银联商户侧",
+      "missing": [
+        "live"
+      ],
+      "optional": true,
+      "provider": "unionpay",
+      "provider_role": false,
+      "state": "not_connected",
+      "states": {
+        "catalog": {
+          "evidence": "open-connector-mt/catalog/apps/unionpay.json",
+          "ok": true
+        },
+        "executor_tests": {
+          "evidence": "open-connector-mt/src/providers/unionpay/*.test.ts (1)",
+          "ok": true
+        },
+        "live": {
+          "accepted_at": null,
+          "detail": null,
+          "evidence": null,
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
+        }
+      },
+      "template": "hotel-chain"
+    },
+    {
+      "binding_keys": [
+        "payments-merchant"
+      ],
+      "external_system": "收款渠道（微信支付/支付宝/银联，商户侧）",
+      "missing": [
+        "live"
+      ],
+      "optional": true,
+      "provider": "wechatpay",
+      "provider_role": false,
+      "state": "not_connected",
+      "states": {
+        "catalog": {
+          "evidence": "open-connector-mt/catalog/apps/wechatpay.json",
+          "ok": true
+        },
+        "executor_tests": {
+          "evidence": "open-connector-mt/src/providers/wechatpay/*.test.ts (2)",
+          "ok": true
+        },
+        "live": {
+          "accepted_at": null,
+          "detail": null,
+          "evidence": null,
+          "ok": false,
+          "revalidate_by": null,
+          "state": "unmeasured"
+        }
+      },
+      "template": "hotel-chain"
+    },
+    {
+      "binding_keys": [
         "pos-sales"
       ],
       "external_system": "门店 POS（厂商按客户插拔）",
@@ -447,6 +609,11 @@
     ],
     "not_connected": [
       "crossborder/cn-commerce",
+      "hotel-chain/alipay",
+      "hotel-chain/apaleo",
+      "hotel-chain/meituan",
+      "hotel-chain/unionpay",
+      "hotel-chain/wechatpay",
       "restaurant-chain/pos",
       "restaurant-chain/wechatpay",
       "supply-chain/carrier-portal",
