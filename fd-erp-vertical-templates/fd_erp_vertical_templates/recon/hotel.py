@@ -117,11 +117,13 @@ class HotelNightAudit:
     def __init__(self, hotel_id: str, *,
                  booking_adapter: BookingSourceAdapter,
                  channel_adapters: dict[str, PaymentChannelAdapter],
-                 pms_adapter: PmsRoomAdapter | None = None):
+                 pms_adapter: PmsRoomAdapter | None = None,
+                 matrix: Any = None):
         self._hotel = hotel_id
         self._bookings = booking_adapter
         self._channels = channel_adapters
         self._pms = pms_adapter
+        self._matrix = matrix
 
     def daily_close(self, day: str) -> dict[str, Any]:
         bookings = self._bookings.read_day_bookings(self._hotel, day)
@@ -138,8 +140,22 @@ class HotelNightAudit:
             "hotel_id": self._hotel, "day": day,
             "report": {"flows": flows, "receipts": receipts,
                        "diffs": diffs, "occupancy": occupancy},
+            "recon_form": self._recon_form(),
             "sections_note": "夜审日报三段（流水/收款/差异）+ 出租率（缺房态腿显式降级）",
         }
+
+    def _recon_form(self) -> dict[str, Any] | None:
+        """对账形态由能力矩阵可对齐腿数决定（无矩阵则 None，不臆造）。"""
+        if self._matrix is None:
+            return None
+        legs = set()
+        for (platform, flow), cell in self._matrix.cells.items():
+            if flow in ("orders", "settlements", "inventory") and cell.status == "available":
+                legs.add(flow)
+        n = len(legs)
+        form = ("three_way" if n >= 3 else "two_way" if n == 2
+                else "single" if n == 1 else "none")
+        return {"available_legs": sorted(legs), "form": form}
 
     # ---- 流水 ----
 
@@ -192,7 +208,8 @@ class HotelNightAudit:
             for d in result["diffs"]:
                 d["pair"] = f"booking↔{name}"
                 diffs.append(d)
-        # 未适配渠道如实报出（有预订流水但无结算适配器 = 不能静默消失）
+        # 未适配渠道如实报出：矩阵说该腿不可得 → capability_missing 并引用矩阵条目；
+        # 否则按缺失差异（NOT_WIRED 如实报出，不以人工补录冒充自动接入）。
         for ch in sorted(present_channels - set(channels)):
             if ch == "direct":
                 continue
@@ -200,14 +217,26 @@ class HotelNightAudit:
                     if str((b.get("raw") or {}).get("channel") or "") == ch]
             if not side:
                 continue
-            diffs.append({
-                "kind": "missing_in_right", "left_ref": side[0]["source_ref"],
-                "right_ref": None, "left_raw": side[0].get("raw"), "right_raw": None,
-                "left_amount": str(side[0].get("amount")), "right_amount": None,
-                "left_currency": str(side[0].get("currency")), "right_currency": None,
-                "explanation_hint": (f"渠道 {ch} 无已配置结算适配器（NOT_WIRED 如实报出，"
-                                     "不以人工补录冒充自动接入）"),
-                "pair": f"booking↔{ch}(unadapted)"})
+            cell = self._matrix.cells.get((ch, "settlements")) if self._matrix else None
+            if cell is not None and cell.status != "available":
+                diffs.append({
+                    "kind": "capability_missing", "left_ref": side[0]["source_ref"],
+                    "right_ref": None, "left_raw": side[0].get("raw"), "right_raw": None,
+                    "left_amount": str(side[0].get("amount")), "right_amount": None,
+                    "left_currency": str(side[0].get("currency")), "right_currency": None,
+                    "matrix_ref": f"{ch}.settlements", "matrix_status": cell.status,
+                    "explanation_hint": (f"渠道 {ch} 结算腿在能力矩阵为 {cell.status}："
+                                         f"{cell.reason}（不计零差异）"),
+                    "pair": f"booking↔{ch}(capability_missing)"})
+            else:
+                diffs.append({
+                    "kind": "missing_in_right", "left_ref": side[0]["source_ref"],
+                    "right_ref": None, "left_raw": side[0].get("raw"), "right_raw": None,
+                    "left_amount": str(side[0].get("amount")), "right_amount": None,
+                    "left_currency": str(side[0].get("currency")), "right_currency": None,
+                    "explanation_hint": (f"渠道 {ch} 无已配置结算适配器（NOT_WIRED 如实报出，"
+                                         "不以人工补录冒充自动接入）"),
+                    "pair": f"booking↔{ch}(unadapted)"})
         # 佣金差异：结算费 vs 渠道费率（费率带出处方可解释）
         diffs.extend(self._commission_diffs(channels))
         by_kind: dict[str, int] = {}

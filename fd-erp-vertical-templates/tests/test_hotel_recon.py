@@ -167,3 +167,33 @@ def test_ota_export_file_fallback():
     adapter = ExportFileBookingAdapter(csv_text)
     rows = adapter.read_day_bookings("h1", "2026-12-01")
     assert len(rows) == 1 and rows[0]["raw"]["order_id"] == "d1"
+
+
+def test_recon_cites_matrix_capability_missing_and_form():
+    """未适配渠道若矩阵判该腿不可得 → capability_missing 引用矩阵；形态按可对齐腿数。"""
+    from pathlib import Path
+    from fd_erp_vertical_templates.capability import load_matrix
+    matrix = load_matrix(Path(__file__).resolve().parent.parent
+                         / "templates" / "hotel-chain" / "capability-matrix.json")
+    bookings = [{"id": "b1", "day": "2026-12-01", "amount": "100",
+                 "channel": "meituan", "order_id": "o1"}]
+    audit = HotelNightAudit("h1", booking_adapter=SyntheticBookingAdapter(bookings),
+                            channel_adapters={}, matrix=matrix)
+    out = audit.daily_close("2026-12-01")
+    items = out["report"]["diffs"]["items"]
+    assert any(d["kind"] == "capability_missing"
+               and d.get("matrix_ref") == "meituan.settlements" for d in items)
+    assert out["recon_form"]["form"] == "none"  # 全 unmapped，无可对齐腿
+
+
+def test_capability_check_flags_hotel_doc_anchor_drift(tmp_path):
+    """外部声明与矩阵不一致即判红（酒店矩阵纳入一致性检查的机制）。"""
+    from pathlib import Path
+    from fd_erp_vertical_templates import capability_check
+    doc = tmp_path / "hotel-page.md"
+    doc.write_text("<!-- capability:meituan.orders=available -->\n", encoding="utf-8")
+    root = Path(__file__).resolve().parent.parent / "templates" / "hotel-chain"
+    res = capability_check.check_template(root, doc_paths=[doc])
+    kinds = {c["kind"] for c in res["conflicts"]}
+    assert "anchor-drift" in kinds
+    assert res["ok"] is False

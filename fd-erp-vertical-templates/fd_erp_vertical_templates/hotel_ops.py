@@ -137,8 +137,10 @@ class HotelOps:
 
     def nightly_close(self, day: str, *,
                       channel_adapters: dict[str, PaymentChannelAdapter],
-                      pms_adapter: PmsRoomAdapter | None = None) -> dict[str, Any]:
+                      pms_adapter: PmsRoomAdapter | None = None,
+                      matrix: Any = None) -> dict[str, Any]:
         audit = HotelNightAudit(
             self._hotel, booking_adapter=_InternalBookingAdapter(self),
-            channel_adapters=channel_adapters, pms_adapter=pms_adapter)
+            channel_adapters=channel_adapters, pms_adapter=pms_adapter,
+            matrix=matrix)
         return audit.daily_close(day)
