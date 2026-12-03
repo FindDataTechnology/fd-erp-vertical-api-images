@@ -7,12 +7,14 @@
 """
 from __future__ import annotations
 
+import fcntl
 import json
 import os
+from contextlib import contextmanager
 from datetime import date
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
 from .errors import TemplateError
 
@@ -38,6 +40,28 @@ class CouponBook:
     def __init__(self, tenant_id: str, data_dir: str | Path):
         self._tenant = tenant_id
         self._path = Path(data_dir) / f"coupons-{tenant_id}.json"
+
+    @contextmanager
+    def _locked(self) -> Iterator[None]:
+        """consume 的读改写整段持锁：券的 used_count 是「先读后写」，两个并发
+        consume 各自读到同一个 used 就会一起加一（超发）。与 stock._locked 同款
+        fcntl + 可选 Redis。shortcut: flock 只在本机/单副本 PVC 上跨进程有效；
+        多副本需共享锁（与 stock 的同一已知限制）。"""
+        host = os.environ.get("REDIS_HOST")
+        if host:
+            from .stock import _RedisLock
+            with _RedisLock(host, int(os.environ.get("REDIS_PORT") or 6379),
+                            f"coupons-lock:{self._tenant}"):
+                yield
+            return
+        self._path.parent.mkdir(parents=True, exist_ok=True)
+        fh = open(self._path.with_suffix(".lock"), "a+")
+        try:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            yield
+        finally:
+            fcntl.flock(fh.fileno(), fcntl.LOCK_UN)
+            fh.close()
 
     # ---- 存储 ----
     def _load(self) -> list[dict[str, Any]]:
@@ -152,16 +176,20 @@ class CouponBook:
         return min(max(disc, Decimal(0)), subtotal)
 
     def consume(self, code: str) -> bool:
-        """用券计次；达上限返回 False（调用方据此拒绝）。"""
+        """用券计次；达上限返回 False（调用方据此拒绝）。
+
+        整段读改写持锁：否则并发下单各自读到同一个 used_count 后一起 +1，超发。
+        """
         code = str(code or "").strip().upper()
-        rows = self._load()
-        hit = next((r for r in rows if r.get("code") == code), None)
-        if hit is None:
-            return False
-        mx = int(hit.get("max_uses") or 0)
-        used = int(hit.get("used_count") or 0)
-        if mx and used >= mx:
-            return False
-        hit["used_count"] = used + 1
-        self._save(rows)
-        return True
+        with self._locked():
+            rows = self._load()
+            hit = next((r for r in rows if r.get("code") == code), None)
+            if hit is None:
+                return False
+            mx = int(hit.get("max_uses") or 0)
+            used = int(hit.get("used_count") or 0)
+            if mx and used >= mx:
+                return False
+            hit["used_count"] = used + 1
+            self._save(rows)
+            return True

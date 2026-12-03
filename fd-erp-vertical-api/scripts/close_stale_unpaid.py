@@ -39,20 +39,32 @@ def _req(method: str, url: str, token: str, tenant: str,
 
 
 def select_stale(orders: list[dict], ttl_hours: float,
-                 now: datetime | None = None) -> list[str]:
+                 now: datetime | None = None,
+                 degraded: list[str] | None = None) -> list[str]:
+    """选超时未付单。返回 order_ref 列表；降级单的 ref 追加进 `degraded`（由调用方点名）。
+
+    `ordered_at` 现在是下单真实时刻（含时分秒）；存量单只有日期（`YYYY-MM-DD`），
+    按它算会漂移到 UTC 午夜——对这类单**显式降级**：仍参与判定（不能因为没精确
+    时刻就永久不关），但把 ref 记进 degraded，输出里点名，绝不静默当精确时间戳。
+    """
     now = now or datetime.now(timezone.utc)
     cutoff = now - timedelta(hours=ttl_hours)
     out = []
+    if degraded is None:
+        degraded = []
     for o in orders:
         if o.get("status") != "pending":
             continue
         if o.get("payment_state") == "received":
             continue
-        day = str(o.get("ordered_at") or "")
+        raw = str(o.get("ordered_at") or "")
         try:
-            dt = datetime.fromisoformat(day.replace("Z", "+00:00"))
+            dt = datetime.fromisoformat(raw.replace("Z", "+00:00"))
         except ValueError:
             continue
+        # 纯日期（无 T 或时间部分全 0 且长度 ≤ 10）⇒ 降级口径。
+        if len(raw) <= 10 or "T" not in raw:
+            degraded.append(str(o.get("order_ref")))
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=timezone.utc)
         if dt < cutoff:
@@ -85,8 +97,13 @@ def main(argv: list[str] | None = None) -> int:
         if not body.get("truncated") or len(orders) >= 5000:
             break
         offset += 500
-    refs = select_stale(orders, args.ttl_hours)
+    degraded: list[str] = []
+    refs = select_stale(orders, args.ttl_hours, degraded=degraded)
     print(f"待关闭未付款单：{len(refs)} 笔")
+    if degraded:
+        # 存量单只有日期、无真实下单时刻：按日期算会漂移，这里点名，不当精确值。
+        print(f"降级口径（fallback=day，无 ordered_at，共 {len(degraded)} 笔）："
+              + " ".join(sorted(set(degraded))))
     if args.dry_run:
         for r in refs:
             print("  dry-run", r)

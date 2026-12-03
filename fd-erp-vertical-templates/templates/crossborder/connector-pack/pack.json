@@ -287,7 +287,7 @@
  },
  "capability": {
   "source": "capability-matrix.json",
-  "fingerprint": "sha256:26f65b7289f0fcaf7bec488fa0862b8456fb20e3b2d98477cfac878a737e5569",
+  "fingerprint": "sha256:50626ae8db472c5e3d896388abeed2afe01ae68fc4d4676b904460d07df65eff",
   "platforms": {
    "shopify": {
     "display_zh": "Shopify",
@@ -468,8 +468,16 @@
       "reason": ""
      },
      "refunds": {
-      "status": "unmapped",
-      "reason": "退款是资金动作，平台二清红线不碰；售后申请只记流程记录。真要退钱走商家自有支付通道，平台无动作面"
+      "status": "available",
+      "reason": ""
+     },
+     "trade": {
+      "status": "available",
+      "reason": ""
+     },
+     "refunds_funds": {
+      "status": "not_doing",
+      "reason": "平台代客执行退款资金属二清红线外：平台只登记退款事实、不经手资金、不落分录。这不是「可接未接」——接一次也不做，是设计上不做"
      }
     }
    }
@@ -478,7 +486,7 @@
  },
  "_generated_from": {
   "generator": "scripts/gen_capability_artifacts.py",
-  "fingerprint": "sha256:26f65b7289f0fcaf7bec488fa0862b8456fb20e3b2d98477cfac878a737e5569"
+  "fingerprint": "sha256:50626ae8db472c5e3d896388abeed2afe01ae68fc4d4676b904460d07df65eff"
  },
  "notes": "已上架：市场 v10（packId cv0kj9mRHGrz6nNMA7glVg）。连接器包只声明外部系统绑定契约（connector_bindings）与纪律卡，无 MCP 工具面（运行时账务面在 fd-erp-ledger-mcp）；provider 实现归萬星连接器目录；能力面以同包 capability-matrix.json 为准（内圈全为「需一次接入」，拼多多不提供），Shopify payout 只读动作已落地但无真实店读取记录，结算面仍不承诺；凭证 BYOK 经连接器运行时注入，零落库零日志。"
 }

@@ -6,7 +6,7 @@
     ],
     "mcp_tools": 37,
     "placeholder_routes": 5,
-    "routes": 154
+    "routes": 159
   },
   "mcp_tools": [
     "approve_billing_rule",
@@ -54,11 +54,51 @@
   "routes": [
     {
       "function": "acp_discovery",
-      "line": 323,
+      "line": 363,
       "method": "GET",
       "path": "/.well-known/acp.json",
       "placeholder": false,
       "source": "app.py"
+    },
+    {
+      "function": "get_availability",
+      "line": 117,
+      "method": "GET",
+      "path": "/erp/hotel/v1/availability",
+      "placeholder": false,
+      "source": "hotel_face.py"
+    },
+    {
+      "function": "set_availability",
+      "line": 110,
+      "method": "POST",
+      "path": "/erp/hotel/v1/availability",
+      "placeholder": false,
+      "source": "hotel_face.py"
+    },
+    {
+      "function": "list_bookings",
+      "line": 147,
+      "method": "GET",
+      "path": "/erp/hotel/v1/bookings",
+      "placeholder": false,
+      "source": "hotel_face.py"
+    },
+    {
+      "function": "create_booking",
+      "line": 126,
+      "method": "POST",
+      "path": "/erp/hotel/v1/bookings",
+      "placeholder": false,
+      "source": "hotel_face.py"
+    },
+    {
+      "function": "night_audit",
+      "line": 155,
+      "method": "POST",
+      "path": "/erp/hotel/v1/night-audit",
+      "placeholder": false,
+      "source": "hotel_face.py"
     },
     {
       "function": "cp_dock_slots",
@@ -702,7 +742,7 @@
     },
     {
       "function": "list_pagesets",
-      "line": 355,
+      "line": 395,
       "method": "GET",
       "path": "/erp/supply-chain/v1/pagesets",
       "placeholder": false,
@@ -1006,7 +1046,7 @@
     },
     {
       "function": "list_aftersales",
-      "line": 860,
+      "line": 900,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/aftersale-requests",
       "placeholder": false,
@@ -1014,7 +1054,7 @@
     },
     {
       "function": "create_aftersale",
-      "line": 838,
+      "line": 878,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/aftersale-requests",
       "placeholder": false,
@@ -1022,7 +1062,7 @@
     },
     {
       "function": "aftersale_detail",
-      "line": 874,
+      "line": 914,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/aftersale-requests/{request_id}",
       "placeholder": false,
@@ -1030,7 +1070,7 @@
     },
     {
       "function": "get_cart",
-      "line": 451,
+      "line": 491,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/cart",
       "placeholder": false,
@@ -1038,7 +1078,7 @@
     },
     {
       "function": "add_cart_line",
-      "line": 456,
+      "line": 496,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/cart/lines",
       "placeholder": false,
@@ -1046,7 +1086,7 @@
     },
     {
       "function": "remove_cart_line",
-      "line": 477,
+      "line": 517,
       "method": "DELETE",
       "path": "/erp/supply-chain/v1/ue/cart/lines/{line_id}",
       "placeholder": false,
@@ -1054,7 +1094,7 @@
     },
     {
       "function": "price_preview",
-      "line": 484,
+      "line": 524,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/cart/price-preview",
       "placeholder": false,
@@ -1062,7 +1102,7 @@
     },
     {
       "function": "list_invoice_requests",
-      "line": 801,
+      "line": 841,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/invoice-requests",
       "placeholder": false,
@@ -1070,7 +1110,7 @@
     },
     {
       "function": "create_invoice_request",
-      "line": 820,
+      "line": 860,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/invoice-requests",
       "placeholder": false,
@@ -1078,7 +1118,7 @@
     },
     {
       "function": "list_orders",
-      "line": 574,
+      "line": 614,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/orders",
       "placeholder": false,
@@ -1086,7 +1126,7 @@
     },
     {
       "function": "create_order",
-      "line": 521,
+      "line": 561,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/orders",
       "placeholder": false,
@@ -1094,7 +1134,7 @@
     },
     {
       "function": "order_detail",
-      "line": 627,
+      "line": 667,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/orders/{order_id}",
       "placeholder": false,
@@ -1102,7 +1142,7 @@
     },
     {
       "function": "order_fulfillment",
-      "line": 646,
+      "line": 686,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/orders/{order_id}/fulfillment",
       "placeholder": false,
@@ -1110,7 +1150,7 @@
     },
     {
       "function": "trigger_fulfillment",
-      "line": 676,
+      "line": 716,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/orders/{order_id}/fulfillment",
       "placeholder": false,
@@ -1118,7 +1158,7 @@
     },
     {
       "function": "list_categories",
-      "line": 403,
+      "line": 443,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/product-categories",
       "placeholder": false,
@@ -1126,7 +1166,7 @@
     },
     {
       "function": "list_products",
-      "line": 363,
+      "line": 403,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/products",
       "placeholder": false,
@@ -1134,7 +1174,7 @@
     },
     {
       "function": "product_detail",
-      "line": 425,
+      "line": 465,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/products/{product_id}",
       "placeholder": false,
@@ -1142,7 +1182,7 @@
     },
     {
       "function": "create_reconciliation",
-      "line": 761,
+      "line": 801,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/reconciliations",
       "placeholder": false,
@@ -1150,7 +1190,7 @@
     },
     {
       "function": "get_reconciliation",
-      "line": 784,
+      "line": 824,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/reconciliations/{task_id}",
       "placeholder": false,
@@ -1158,7 +1198,7 @@
     },
     {
       "function": "list_statements",
-      "line": 714,
+      "line": 754,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/statements",
       "placeholder": false,
@@ -1166,7 +1206,7 @@
     },
     {
       "function": "statement_detail",
-      "line": 725,
+      "line": 765,
       "method": "GET",
       "path": "/erp/supply-chain/v1/ue/statements/{statement_id}",
       "placeholder": false,
@@ -1174,7 +1214,7 @@
     },
     {
       "function": "confirm_statement",
-      "line": 731,
+      "line": 771,
       "method": "POST",
       "path": "/erp/supply-chain/v1/ue/statements/{statement_id}/confirm",
       "placeholder": false,
@@ -1270,7 +1310,7 @@
     },
     {
       "function": "health",
-      "line": 312,
+      "line": 352,
       "method": "GET",
       "path": "/health",
       "placeholder": false,
@@ -1278,7 +1318,7 @@
     },
     {
       "function": "health",
-      "line": 313,
+      "line": 353,
       "method": "GET",
       "path": "/healthz",
       "placeholder": false,

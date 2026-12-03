@@ -91,7 +91,7 @@ DEFAULT_LAYERS_DIR = DEFAULT_COVERAGE_DIR / "layers"
 DEFAULT_CUSTOMER_MARKERS_PATH = DEFAULT_COVERAGE_DIR / "customer-markers.json"
 
 #: 端点默认扫描面（task 1.2：fd-erp-vertical-api 的 app.py / faces.py）。
-API_MODULE_FILES = ("app.py", "faces.py")
+API_MODULE_FILES = ("app.py", "faces.py", "hotel_face.py")
 
 
 # ------------------------------------------------------------------ 数据结构

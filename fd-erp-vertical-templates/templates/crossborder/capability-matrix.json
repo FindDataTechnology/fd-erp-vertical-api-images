@@ -431,12 +431,23 @@
      "reason": ""
     },
     "refunds": {
-     "status": "unmapped",
-     "channel": "售后申请车道已有（erp-aftersale-lane），但退款不产生资金事实",
-     "evidence": [],
-     "measured_at": null,
+     "status": "available",
+     "channel": "自建协商面/店面·退款事实登记车道：POST /shop/{tenant}/merchant/orders/{order_ref}/refund + 订单读面 refunded_total",
+     "evidence": [
+      {
+       "kind": "own_implementation",
+       "ref": "fd_erp_vertical_templates/orchestration.py#record_refund",
+       "note": "登记「退款已发生」事实：只对已到账预付单、须 proof_ref 凭据、累计不超已到账额、幂等；不落分录、不发起资金（requires_posting=False），读面暴露 refunded_total"
+      },
+      {
+       "kind": "runtime_read",
+       "ref": "runtime:record_refund round-trip（本地真跑 tests/test_supply_orchestration.py::test_record_refund_requires_payment_and_caps_total，2026-12-04 执行 1 passed）",
+       "note": "真跑退款事实登记：登记 40 → 重复键回放 duplicate=True → 超累计被拒；refunded_total 可读"
+      }
+     ],
+     "measured_at": "2026-12-04",
      "review_window_days": 90,
-     "reason": "退款是资金动作，平台二清红线不碰；售后申请只记流程记录。真要退钱走商家自有支付通道，平台无动作面"
+     "reason": ""
     },
     "trade": {
      "status": "available",
@@ -450,9 +461,18 @@
       {
        "kind": "runtime_read",
        "ref": "fd-infra-deploy/all-services/prod/fd-trade-chain-probe.yaml",
-       "note": "链探针 CronJob 每日 09:20 CST 集群内真跑；2026-11-25 手动触发 succeeded=1（发现→读商品→询价→报价 96→接受→订单 96，挂牌 128）"
+       "note": "链探针 CronJob（20 9 * * * Asia/Shanghai）真跑；CronJob.status.lastSuccessfulTime=2026-11-29T01:21:36Z（发现→读商品→询价→报价→接受→订单）。此后数轮未成功，原因是节点拉 image sha-0e8361e 超 activeDeadline(600s)，属部署侧拉取超时、非链路失败"
       }
-     ]
+     ],
+     "measured_at": "2026-11-29"
+    },
+    "refunds_funds": {
+     "status": "not_doing",
+     "channel": "无（平台不经手资金）：退款执行走商家自有支付通道",
+     "evidence": [],
+     "measured_at": null,
+     "review_window_days": 90,
+     "reason": "平台代客执行退款资金属二清红线外：平台只登记退款事实、不经手资金、不落分录。这不是「可接未接」——接一次也不做，是设计上不做"
     }
    }
   }

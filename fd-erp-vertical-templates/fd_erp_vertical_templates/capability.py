@@ -31,17 +31,26 @@ from .errors import TemplateError
 
 MATRIX_SCHEMA = "ecommerce-capability-matrix/v1"
 
-#: 三态（见模块 docstring 第 1 条）。
+#: 三态 + 红线外的第四态「不做」（见模块 docstring 第 1 条）。
+#: `not_doing` 与 `unmapped` 的区别正是它存在的理由：`unmapped` 说「可接未接」（对外
+#: 许诺「需一次接入」），`not_doing` 说「按红线不做」（对外明说平台不经手）。把「平台
+#: 代退资金」这种红线外能力塞进 `unmapped`，会让客户以为「接一次就能有」，那是错报。
 STATUS_AVAILABLE = "available"
 STATUS_UNAVAILABLE = "unavailable"
 STATUS_UNMAPPED = "unmapped"
-STATUSES = (STATUS_AVAILABLE, STATUS_UNAVAILABLE, STATUS_UNMAPPED)
+STATUS_NOT_DOING = "not_doing"
+STATUSES = (STATUS_AVAILABLE, STATUS_UNAVAILABLE, STATUS_UNMAPPED, STATUS_NOT_DOING)
 
-#: 流（对账腿的原子单位）。refunds 当前无模板消费，先立于矩阵以免将来补条目漏审。
-#: `trade`（询价/报价）不参与对账三腿——它是**协商能力**维度，与「能读到订单」是两种
-#: 不同判定（spec `ecommerce-capability-matrix`「协商能力与读商品能力是两种不同判定」）：
-#: 读商品 available 不蕴含能协商，故各自独立取证。
-FLOWS = ("orders", "settlements", "inventory", "refunds", "trade")
+#: 流（对账腿的原子单位）。`trade`（询价/报价）不参与对账三腿——它是**协商能力**
+#: 维度，与「能读到订单」是两种不同判定（spec `ecommerce-capability-matrix`「协商能力
+#: 与读商品能力是两种不同判定」）：读商品 available 不蕴含能协商，故各自独立取证。
+#:
+#: `refunds` 指「退款**事实登记**」（商家线下退款后登记回执、`refunded_total` 可查、
+#: 不落分录不发起资金）。平台代退**资金执行**是另一回事——二清红线外——单列
+#: `refunds_funds`（记 `not_doing`）。原先把两者缝进单格 `refunds=unmapped`，对已建的
+#: 事实车道说「可接未接」、对红线外的资金执行说「等接入」，各错一次
+#: （change fix-capability-matrix-own-channel）。
+FLOWS = ("orders", "settlements", "inventory", "refunds", "refunds_funds", "trade")
 
 #: 复核窗缺省值（天）。平台 API 一年会滑出受支持版本；静态 schema 缺失属缓慢事实。
 DEFAULT_REVIEW_WINDOW_DAYS = {

@@ -62,6 +62,11 @@ def _fmt(d: Decimal) -> str:
     return format(d.normalize(), "f")
 
 
+def _now_iso() -> str:
+    """带时区的 ISO 时间戳（秒精度足够 TTL；比 date-only 精确到「时刻」）。"""
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
 #: 内核的「显式未知」一等值（与 fd_erp_ledger_mcp.events.UNKNOWN 同形）。
 #: 到货预告不带库位/批次/单位时写它，而不是空串——空串会被读成「没有」
 #: （内核按空值拒收必填字段），显式未知才是「此刻不知道」。
@@ -836,7 +841,8 @@ class OrderOrchestrator:
                              stock_reservation: dict[str, Any] | None = None,
                              buyer_note: str | None = None,
                              shipping_rule: dict[str, Any] | None = None,
-                             stock_status: str = "unverified") -> dict[str, Any]:
+                             stock_status: str = "unverified",
+                             ordered_at: str | None = None) -> dict[str, Any]:
         """零售预付单受理（change establish-ai-native-ecommerce-stack 0.7/0.8）。
 
         与 `accept_order` 的差别只有三处，**其余全部复用**（同一张订单事件档、同一
@@ -1052,6 +1058,9 @@ class OrderOrchestrator:
                           "channel": channel,
                           "ship_to": dict(ship_to),
                           "day": day,
+                          # 真实下单时刻（含时分秒）。`day` 只有日期，超时关单按它
+                          # 算 TTL 会把同一整天不同时刻的单判成同一时刻（漂移到 UTC 午夜）。
+                          "ordered_at": ordered_at or _now_iso(),
                           "lines": priced,
                           "amount_total": amount,
                           "subtotal": _fmt(subtotal.quantize(Decimal("0.000001"))),
@@ -1196,7 +1205,9 @@ class OrderOrchestrator:
                             day: str, *,
                             channel: str | None = None,
                             ship_to: dict[str, Any] | None = None,
-                            requested_by: str = "storefront") -> dict[str, Any]:
+                            requested_by: str = "storefront",
+                            stock_reservation: dict[str, int] | None = None
+                            ) -> dict[str, Any]:
         """修改**未付款的预付单**的商品行（ACP update）。
 
         只允许 pending + 未到账；按零售层重新取价，不信任调用方价格。旧提案事件标
@@ -1258,6 +1269,12 @@ class OrderOrchestrator:
         new_payload = {**payload, "lines": priced,
                        "amount_total": _fmt(total), "currency": self._currency,
                        "ship_to": ship}
+        # 改行要带走新的库存预占：原行的预占由调用方先释放，这里落新预占，
+        # 取消时 _release_order_stock 才按新量回补（否则回补的是旧量）。
+        if stock_reservation is not None:
+            new_payload["stock_reservation"] = dict(stock_reservation)
+            new_payload["stock_status"] = ("verified" if stock_reservation
+                                           else "unverified")
         request_id = uuid.uuid4().hex
         self._append({"record": "order", "ref": order_ref,
                       "request_id": request_id,

@@ -1,9 +1,11 @@
 {
   "purpose": "fd-erp-vertical-api 出片快照源（三同级包）",
   "components": {
-    "fd-erp-vertical-api": "46ee1e42819871f8bd29bfb810a7489b789a8e04",
-    "fd-erp-vertical-templates": "3389b641e08a9ea87499ca1d4cbb78ed9b51484e",
-    "fd-shop-directory": "cffbd8f5d0c47843148d629826938c7f0ceba224"
+    "fd-erp-vertical-api": "2626247f30b06a350e0137c298391c4b44aa6335",
+    "fd-erp-vertical-templates": "55f4bd34d6a0fd015e1985446abc9b77c6f628d2",
+    "fd-shop-directory": "cffbd8f5d0c47843148d629826938c7f0ceba224",
+    "fd-erp-tools (close_stale_unpaid.py overlay)": "5709f0e83a6cc7f2bc0639f89075c4b27fc7f52a"
   },
-  "root_scripts_note": "根 scripts/ci-smoke.sh 副本"
+  "root_scripts_note": "根 scripts/ci-smoke.sh 副本",
+  "note": "fix-storefront-transaction-consistency: ACP amend re-reserve + persistent idempotency + refund notify (api); atomic coupon consume + amend stock reservation (templates); close_stale_unpaid real ordered_at + degraded report (fd-erp tools overlay into api/scripts)."
 }

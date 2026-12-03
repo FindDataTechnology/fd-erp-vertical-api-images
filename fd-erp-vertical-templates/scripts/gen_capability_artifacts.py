@@ -20,6 +20,7 @@ sys.path.insert(0, str(REPO))
 
 from fd_erp_vertical_templates.capability import (  # noqa: E402
     STATUS_AVAILABLE,
+    STATUS_NOT_DOING,
     STATUS_UNAVAILABLE,
     CapabilityMatrix,
     load_matrix,
@@ -94,8 +95,11 @@ def render_review_pending(matrix: CapabilityMatrix) -> str:
 def _platform_status_summary(matrix: CapabilityMatrix) -> dict[str, dict]:
     out = {}
     for key in matrix.platform_keys():
+        # 逐平台取矩阵里实际存在的流，而不是写死四腿——写死会静默丢掉 trade 与
+        # refunds_funds（后者是 not_doing 的红线外资金层），对外面就少了两行真话。
+        flow_names = list((matrix.platform_meta(key).get("flows") or {}).keys())
         flows = {}
-        for flow in ("orders", "settlements", "inventory", "refunds"):
+        for flow in flow_names:
             cell = matrix.cells.get((key, flow))
             flows[flow] = {
                 "status": cell.status if cell else "unmapped",
@@ -229,6 +233,7 @@ def _status_phrase(status: str) -> str:
     return {
         STATUS_AVAILABLE: "可读",
         STATUS_UNAVAILABLE: "不提供",
+        STATUS_NOT_DOING: "不做（红线外）",
         "unmapped": "需一次接入",
     }.get(status, "需一次接入")
 
@@ -255,13 +260,13 @@ I18N_PLATFORMS = {
 #: 状态 → 一句话含义（四语）。
 I18N_STATUS = {
     "en": {"available": "ready", "unmapped": "needs one onboarding",
-           "unavailable": "not offered"},
+           "unavailable": "not offered", "not_doing": "not done by design"},
     "ja": {"available": "利用可能", "unmapped": "初回接続が必要",
-           "unavailable": "提供対象外"},
+           "unavailable": "提供対象外", "not_doing": "対象外（設計上）"},
     "es": {"available": "listo", "unmapped": "requiere una conexión",
-           "unavailable": "no disponible"},
+           "unavailable": "no disponible", "not_doing": "no se hace por diseño"},
     "fr": {"available": "prêt", "unmapped": "connexion à faire",
-           "unavailable": "non proposé"},
+           "unavailable": "non proposé", "not_doing": "non réalisé par conception"},
 }
 
 I18N_NAME = {

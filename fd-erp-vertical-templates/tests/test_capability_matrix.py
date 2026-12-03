@@ -19,6 +19,7 @@ from fd_erp_vertical_templates.capability import (
     STATUS_AVAILABLE,
     STATUS_UNAVAILABLE,
     STATUS_UNMAPPED,
+    STATUSES,
     load_matrix,
     review_due_unavailable,
 )
@@ -72,15 +73,18 @@ def test_matrix_loads_all_declared_platforms():
 
 
 def test_matrix_cell_counts_are_partitioned():
-    """格子状态三态互斥且覆盖全部格子。
+    """格子状态互斥且覆盖全部格子。
 
     原先断言「available 恒为 0」「unavailable 恒为 4」——那是 2026-11-10 的基线，
-    有格转 available 后就失效。断言「三态之和 = 总格数」才是这条测试该守的东西：
+    有格转 available 后就失效。断言「各态之和 = 总格数」才是这条测试该守的东西：
     它抓的是「某格状态丢失 / 计两次」，不是「永远没有可用格」。
+
+    用 STATUSES 全量求和而非写死三态：新增 `not_doing`（红线外不做）后，写死三态
+    会把 not_doing 格漏计、这条本用来抓漏计和重复的断言自己就漏计了。
     """
     m = load_matrix(MATRIX, today=date(2026, 11, 10))
     s = m.summary()
-    assert s[STATUS_AVAILABLE] + s[STATUS_UNAVAILABLE] + s[STATUS_UNMAPPED] == len(m.cells)
+    assert sum(s[st] for st in STATUSES) == len(m.cells)
     # 拼多多四格是 unavailable（上游 schema 缺失），这条是业务事实，保持不变
     pd = [c for (p, _f), c in m.cells.items() if p == "pinduoduo"]
     assert all(c.status != STATUS_AVAILABLE for c in pd)
@@ -356,3 +360,48 @@ def test_no_unused_public_helpers_in_capability():
             if src_all.count(fn.name) <= 1:
                 dead.append(f"{cls.name}.{fn.name}")
     assert not dead, f"capability.py 有无人调用的方法：{dead}"
+
+
+def test_own_channel_trade_available_has_measurement():
+    """own_channel.trade 标 available 就必须带测量时点（change 1.1/1.2）。
+
+    规格 `ecommerce-capability-matrix`「available 格必须带测量时点」，自有渠道同样
+    适用。原先该格 `available` 却 `measured_at: null`，`_apply_downgrade` 会在载入时
+    把它降级——矩阵对现实的描述比现实宽。补 2026-11-29（交易链探针末次成功）后，
+    载入结果不得是「available 无时点」。
+    """
+    m = load_matrix(MATRIX, today=date(2026, 12, 4))
+    cell = m.cells[("own_channel", "trade")]
+    assert cell.status == STATUS_AVAILABLE, f"trade 应为 available，实为 {cell.status}"
+    assert cell.measured_at is not None, "available 的 trade 必须带 measured_at"
+    assert cell.downgraded_from is None, "带真实时点的 trade 不应被降级"
+    # available 要有动作面 + runtime_read 两半证据
+    kinds = {e.kind for e in cell.evidence}
+    assert EVIDENCE_RUNTIME_READ in kinds and kinds & {"own_implementation", EVIDENCE_PROVIDER_ACTION}
+
+
+def test_own_channel_refunds_split_fact_from_funds():
+    """退款拆两层：事实登记 available（带证据+时点），资金执行 not_doing（change 2.1/2.3）。
+
+    原先把「已建的退款事实车道」与「二清红线外的资金执行」缝进单格 `unmapped`，对
+    已建的说「可接未接」、对不该做的说「等接入」，各错一次。拆开后：
+      - `refunds` = 事实登记：available，带 own_implementation + runtime_read 证据、measured_at；
+      - `refunds_funds` = 平台代退资金：not_doing，reason 明说平台不经手资金。
+    且 `refunds` 不再是 `unmapped`（旧形态），`refunds_funds` 不是 `unmapped`（红线外不做
+    不是「可接未接」——它不该出现在待补复核清单里）。
+    """
+    from fd_erp_vertical_templates.capability import STATUS_NOT_DOING
+
+    m = load_matrix(MATRIX, today=date(2026, 12, 4))
+    fact = m.cells[("own_channel", "refunds")]
+    funds = m.cells[("own_channel", "refunds_funds")]
+    assert fact.status == STATUS_AVAILABLE, f"退款事实登记应为 available，实为 {fact.status}"
+    assert fact.measured_at is not None
+    assert {e.kind for e in fact.evidence} & {"own_implementation", EVIDENCE_PROVIDER_ACTION}
+    assert EVIDENCE_RUNTIME_READ in {e.kind for e in fact.evidence}
+    assert funds.status == STATUS_NOT_DOING, f"退款资金执行应为 not_doing，实为 {funds.status}"
+    assert funds.reason.strip(), "not_doing 必须写清为什么不做"
+    # 待补复核清单只收 unmapped；not_doing 不是「可接未接」，不得出现在这里
+    pending = {(r["platform"], r["flow"]) for r in m.review_pending()}
+    assert ("own_channel", "refunds") not in pending
+    assert ("own_channel", "refunds_funds") not in pending

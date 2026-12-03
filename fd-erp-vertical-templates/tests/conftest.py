@@ -111,7 +111,9 @@ class InProcessKernelClient:
     def list_proposals(self, status=None, tenant_id=None, offset=0, limit=100):
         with connection(self._s) as conn:
             rows = _proposals.list_proposals(conn, self._tenant, status)
-            return {"proposals": rows[offset:offset + limit], "rows_returned": len(rows)}
+            return {"data": rows[offset:offset + limit], "total": len(rows),
+                    "offset": offset, "limit": limit,
+                    "truncated": offset + limit < len(rows)}
 
     def confirm_proposal(self, proposal_id=None, stable_id=None, tenant_id=None,
                          confirmed_by="human"):
@@ -132,14 +134,17 @@ class InProcessKernelClient:
         with connection(self._s) as conn:
             data = _ledger.compute_balance(conn, self._tenant, account_code,
                                            settings=self._s)
-            return {"data": data, "rows_returned": len(data)}
+            return {"data": data, "total": len(data), "offset": 0,
+                    "limit": len(data), "truncated": False}
 
     def query_entries(self, account_code=None, txn_id=None, tenant_id=None,
                       offset=0, limit=100):
         with connection(self._s) as conn:
             rows = _ledger.query_entries(conn, self._tenant,
                                          account_code=account_code, txn_id=txn_id)
-            return {"entries": rows[offset:offset + limit], "rows_returned": len(rows)}
+            return {"data": rows[offset:offset + limit], "total": len(rows),
+                    "offset": offset, "limit": limit,
+                    "truncated": offset + limit < len(rows)}
 
     def run_reconciliation(self, left_source, right_source, retry_task_id=None,
                            tenant_id=None):
@@ -184,13 +189,16 @@ class InProcessKernelClient:
                 customer_id=customer_id, stable_id=stable_id, amount=amount,
                 currency=currency, source_ref=source_ref, expires_at=expires_at)
 
-    def list_credit_reservations(self, customer_id=None, include_expired=True):
+    def list_credit_reservations(self, customer_id=None, include_expired=True,
+                                 offset=0, limit=100):
         mod = self._credit_mod()
         with connection(self._s) as conn:
             rows = mod.list_reservations(conn, tenant_id=self._tenant,
                                          customer_id=customer_id,
                                          include_expired=include_expired)
-            return {"ok": True, "rows_returned": len(rows), "reservations": rows}
+            return {"data": rows[offset:offset + limit], "total": len(rows),
+                    "offset": offset, "limit": limit,
+                    "truncated": offset + limit < len(rows)}
 
     def release_credit(self, customer_id, stable_id, released_by="system", reason=None):
         mod = self._credit_mod()
@@ -218,7 +226,9 @@ class InProcessKernelClient:
         with connection(self._s) as conn:
             # MCP 工具面 list_fees = billing.list_fees + paginate（同形语义）
             rows = mod.list_fees(conn, self._tenant)
-            return {"fees": rows[offset:offset + limit], "rows_returned": len(rows)}
+            return {"data": rows[offset:offset + limit], "total": len(rows),
+                    "offset": offset, "limit": limit,
+                    "truncated": offset + limit < len(rows)}
 
     def get_fee_detail(self, fee_id):
         mod = self._billing_mod()

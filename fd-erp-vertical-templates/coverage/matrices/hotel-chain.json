@@ -1,0 +1,99 @@
+{
+  "finalized": true,
+  "points": [
+    {
+      "classification": "新建",
+      "domain": "会员",
+      "evidence": [],
+      "id": "FP-D0901C3C97",
+      "subdomain": "会员储值"
+    },
+    {
+      "classification": "直接命中",
+      "domain": "夜审",
+      "evidence": [
+        {
+          "ref": "POST /erp/hotel/v1/night-audit",
+          "type": "endpoint"
+        }
+      ],
+      "id": "FP-F43151FCDC",
+      "subdomain": "日结"
+    },
+    {
+      "classification": "模式复用",
+      "domain": "对账",
+      "evidence": [
+        {
+          "ref": "templates/hotel-chain/capability-matrix.json",
+          "type": "template_asset"
+        }
+      ],
+      "id": "FP-AE78ADD033",
+      "subdomain": "渠道对账"
+    },
+    {
+      "classification": "直接命中",
+      "domain": "房态管理",
+      "evidence": [
+        {
+          "ref": "GET /erp/hotel/v1/availability",
+          "type": "endpoint"
+        }
+      ],
+      "id": "FP-E966D2664D",
+      "subdomain": "可售查询"
+    },
+    {
+      "classification": "直接命中",
+      "domain": "房态管理",
+      "evidence": [
+        {
+          "ref": "POST /erp/hotel/v1/availability",
+          "type": "endpoint"
+        }
+      ],
+      "id": "FP-64F6ABFD9C",
+      "subdomain": "房态房价"
+    },
+    {
+      "classification": "模式复用",
+      "domain": "报表",
+      "evidence": [
+        {
+          "ref": "templates/hotel-chain/report-preset/preset.json",
+          "type": "template_asset"
+        }
+      ],
+      "id": "FP-DE2FE78071",
+      "subdomain": "经营报表"
+    },
+    {
+      "classification": "直接命中",
+      "domain": "预订管理",
+      "evidence": [
+        {
+          "ref": "POST /erp/hotel/v1/bookings",
+          "type": "endpoint"
+        }
+      ],
+      "id": "FP-BDC5577BC5",
+      "subdomain": "预订受理"
+    },
+    {
+      "classification": "直接命中",
+      "domain": "预订管理",
+      "evidence": [
+        {
+          "ref": "GET /erp/hotel/v1/bookings",
+          "type": "endpoint"
+        }
+      ],
+      "id": "FP-FD50E98732",
+      "subdomain": "预订查询"
+    }
+  ],
+  "schema": "erp-coverage-matrix/v1",
+  "source": "external:imported",
+  "vertical": "imported"
+}

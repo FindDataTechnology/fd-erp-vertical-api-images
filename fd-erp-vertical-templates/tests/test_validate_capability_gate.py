@@ -25,8 +25,9 @@ def test_validate_passes_on_current_template(capsys):
     out = json.loads(capsys.readouterr().out)
     assert out["ok"] is True
     summary = out["capability"]["summary"]
-    # 三态齐全且非空（不写死数字：矩阵会随平台接入变化）
-    assert set(summary) == {"available", "unavailable", "unmapped"}
+    # 各状态键齐全（用 STATUSES 而非写死三态：新增 not_doing 后写死会把红线外格漏掉）
+    from fd_erp_vertical_templates.capability import STATUSES
+    assert set(summary) == set(STATUSES)
     assert sum(summary.values()) > 0
 
 
