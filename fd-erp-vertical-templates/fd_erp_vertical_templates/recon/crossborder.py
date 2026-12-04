@@ -218,21 +218,39 @@ class CrossborderRecon:
         rows: list[dict[str, Any]] = []
         totals: dict[str, Decimal] = {"payouts": Decimal(0), "commission": Decimal(0),
                                       "payment_fee": Decimal(0)}
+        missing_rows: list[str] = []
         for p in payments:
             fees = (p.get("raw") or {}).get("fees") or {}
             as_of = str(p.get("occurred_at") or "")[:10]
-            conv = _convert(str(p.get("amount")), str(p.get("currency")),
-                            as_of, self._base, self._fx)
+            currency = str(p.get("currency"))
+            commission = str(fees.get("commission") or "0")
+            payment_fee = str(fees.get("payment_fee") or "0")
+            conv = _convert(str(p.get("amount")), currency, as_of, self._base, self._fx)
+            c_conv = _convert(commission, currency, as_of, self._base, self._fx)
+            f_conv = _convert(payment_fee, currency, as_of, self._base, self._fx)
             rows.append({
                 "payout_ref": p.get("source_ref"), "day": as_of,
                 "payout_amount": str(p.get("amount")),
-                "commission": str(fees.get("commission") or "0"),
-                "payment_fee": str(fees.get("payment_fee") or "0"),
+                "commission": commission,
+                "payment_fee": payment_fee,
                 "conversion": conv,
+                "commission_conversion": c_conv,
+                "payment_fee_conversion": f_conv,
             })
-            totals["payouts"] += Decimal(str(p.get("amount") or "0"))
-            totals["commission"] += Decimal(str(fees.get("commission") or "0"))
-            totals["payment_fee"] += Decimal(str(fees.get("payment_fee") or "0"))
+            # FX 缺失 fail-closed：该行不计入合计（不按 1:1 冒充）
+            if None in (conv["amount_base"], c_conv["amount_base"],
+                        f_conv["amount_base"]):
+                missing_rows.append(str(p.get("source_ref")))
+                continue
+            totals["payouts"] += Decimal(conv["amount_base"])
+            totals["commission"] += Decimal(c_conv["amount_base"])
+            totals["payment_fee"] += Decimal(f_conv["amount_base"])
+        if not missing_rows:
+            totals_status = "complete"
+        elif len(missing_rows) < len(payments):
+            totals_status = "partial"
+        else:
+            totals_status = "unavailable"
         explanations: list[dict[str, Any]] = []
         for dim, rate in self._fees.items():
             if "/" not in rate:
@@ -247,9 +265,19 @@ class CrossborderRecon:
                 "rate_source": source, "explained": True,
                 "note": "费率差异解释带出处（平台费率配置）",
             })
-        return {"store": self._store, "rows": rows,
-                "totals": {k: str(v) for k, v in totals.items()},
-                "fee_explanations": explanations}
+        result: dict[str, Any] = {
+            "store": self._store, "rows": rows,
+            "totals": {k: str(v) for k, v in totals.items()} | {
+                "currency": self._base},
+            "totals_status": totals_status,
+            "fee_explanations": explanations}
+        if totals_status == "unavailable":
+            result["totals"] = {k: None for k in totals} | {"currency": self._base}
+        if missing_rows:
+            result["missing_rows"] = missing_rows
+            result["note"] = (f"以下行无可出处汇率，未计入合计：{', '.join(missing_rows)}"
+                              "（不按 1:1 折算，不返回看似完整的错数）")
+        return result
 
     # ---- 一次对账（按矩阵腿数编排）----
 

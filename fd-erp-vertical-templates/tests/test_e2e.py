@@ -95,9 +95,12 @@ def test_crossborder_full_chain(kernel, reset_db, seed_fx, monkeypatch):
     logistics = [d for d in orders_inventory["diffs"]
                  if "needs_explanation=logistics" in d["explanation_hint"]]
     assert len(logistics) == 1
-    # 费用维度独立：payouts/佣金/手续费
-    assert fees["totals"] == {"payouts": "840.00", "commission": "15",
-                              "payment_fee": "2"}
+    # 费用维度独立：payouts/佣金/手续费（USD 行按 ecb-exr 7.2 折算到 CNY）
+    assert fees["totals"] == {"payouts": "6048.000000",
+                              "commission": "108.000000",
+                              "payment_fee": "14.400000",
+                              "currency": "CNY"}
+    assert fees["totals_status"] == "complete"
     assert fees["fee_explanations"][0]["rate_source"] == "shopify-rate-card"
 
     # ---- 拍板：金额不符差异 escalate → owner 裁决确认更正 ----

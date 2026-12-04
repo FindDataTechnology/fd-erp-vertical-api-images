@@ -125,7 +125,9 @@ def test_fee_report_with_and_without_rate_provenance():
           "source": "ecb-exr"}]),
         platform_fee_schedule={"commission": "0.02/1/shopify-rate-card"})
     rep = recon.fee_report(payments_recs)
-    assert rep["totals"]["commission"] == "2"
+    # totals 按 base currency 聚合：USD 2 × 7.2
+    assert rep["totals"]["commission"] == "14.400000"
+    assert rep["totals"]["currency"] == "CNY"
     assert rep["fee_explanations"][0]["explained"] is True
     assert rep["fee_explanations"][0]["rate_source"] == "shopify-rate-card"
     recon2 = CrossborderRecon("s", platform_fee_schedule={"commission": "0.02"})
@@ -290,3 +292,64 @@ def test_escalate_structure():
     assert esc["seat"].startswith("owner")
     assert esc["severity"] == "high"
     assert "proposal" in esc["note"]
+
+
+# ---- 费用 totals 按 base currency 聚合（多币种负例）----
+
+def _fx_provider():
+    return EcbExrFxProvider([
+        {"base": "CNY", "quote": "USD", "rate": "7.2", "as_of": "2026-11-06",
+         "source": "ecb-exr"},
+        {"base": "CNY", "quote": "EUR", "rate": "7.8", "as_of": "2026-11-06",
+         "source": "ecb-exr"},
+    ])
+
+
+def test_fee_report_totals_convert_to_base_currency():
+    """USD 100(佣金2) + EUR 100(佣金3)：totals 须换算到 CNY 再相加，带币种。
+
+    旧实现直接相加原始金额 ⇒ payouts 200 / commission 5 / 无 currency。
+    """
+    from decimal import Decimal
+    payments = [
+        _rec("p-usd", "100", currency="USD",
+             raw={"fees": {"commission": "2", "payment_fee": "0"}}),
+        _rec("p-eur", "100", currency="EUR",
+             raw={"fees": {"commission": "3", "payment_fee": "0"}}),
+    ]
+    rep = CrossborderRecon("s", fx=_fx_provider()).fee_report(payments)
+    assert rep["totals"]["currency"] == "CNY"
+    assert Decimal(rep["totals"]["payouts"]) == Decimal("1500")   # 720 + 780
+    assert Decimal(rep["totals"]["commission"]) == Decimal("37.8")  # 2×7.2 + 3×7.8
+    assert rep["totals_status"] == "complete"
+    # 逐行换算可审计：totals 与行 conversion 之和一致
+    assert (Decimal(rep["rows"][0]["conversion"]["amount_base"])
+            + Decimal(rep["rows"][1]["conversion"]["amount_base"])
+            == Decimal(rep["totals"]["payouts"]))
+
+
+def test_fee_report_fails_closed_when_a_row_lacks_fx():
+    """缺一行汇率不得按 1:1 计入、不得返回看似完整的合计。"""
+    from decimal import Decimal
+    payments = [
+        _rec("p-usd", "100", currency="USD",
+             raw={"fees": {"commission": "2", "payment_fee": "0"}}),
+        _rec("p-gbp", "100", currency="GBP",
+             raw={"fees": {"commission": "3", "payment_fee": "0"}}),
+    ]
+    rep = CrossborderRecon("s", fx=_fx_provider()).fee_report(payments)
+    assert rep["totals_status"] == "partial"
+    assert rep["missing_rows"] == ["L:p-gbp"]
+    # 只累计已换算行，不是 200 的假合计
+    assert Decimal(rep["totals"]["payouts"]) == Decimal("720")
+
+
+def test_fee_report_single_currency_values_unchanged():
+    payments = [_rec("p1", "840.00", raw={"fees": {"commission": "15",
+                                                   "payment_fee": "2"}})]
+    rep = CrossborderRecon("s").fee_report(payments)
+    assert rep["totals"]["payouts"] == "840.00"
+    assert rep["totals"]["commission"] == "15"
+    assert rep["totals"]["payment_fee"] == "2"
+    assert rep["totals"]["currency"] == "CNY"
+    assert rep["totals_status"] == "complete"

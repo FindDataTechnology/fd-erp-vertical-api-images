@@ -37,10 +37,12 @@ class _InternalBookingAdapter(BookingSourceAdapter):
     def read_day_bookings(self, hotel_id: str, day: str) -> list[dict[str, Any]]:
         out = []
         for b in self._ops.bookings():
-            if b["checkin"] != day:
+            # 在住人口 = [checkin, checkout)：到店与续住都算当日房晚
+            if not (b["checkin"] <= day < b["checkout"]):
                 continue
             row = dict(b["raw"])
             row["day"] = day
+            row["stayover"] = b["checkin"] < day
             out.append(_norm_booking(hotel_id, self.vendor, row))
         return out
 

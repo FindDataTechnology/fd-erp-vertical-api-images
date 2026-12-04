@@ -131,7 +131,7 @@ class HotelNightAudit:
             name: adapter.read_settlements(self._hotel, day)
             for name, adapter in self._channels.items()}
 
-        flows = self._flows_section(bookings)
+        flows = self._flows_section(bookings, day)
         receipts = self._receipts_section(channels)
         diffs = self._diffs_section(bookings, channels)
         occupancy = self._occupancy_section(bookings, flows, day)
@@ -159,26 +159,35 @@ class HotelNightAudit:
 
     # ---- 流水 ----
 
-    def _flows_section(self, bookings: list[dict[str, Any]]) -> dict[str, Any]:
+    def _flows_section(self, bookings: list[dict[str, Any]], day: str) -> dict[str, Any]:
         room_rev = Decimal(0)
         anc_rev = Decimal(0)
         by_channel: dict[str, Decimal] = {}
-        nights_sold = 0
+        arrivals = stayovers = 0
         for b in bookings:
             raw = b.get("raw") or {}
-            amount = _dec(b.get("amount"))
-            # 缺房费拆分时整笔计入房费（不臆造拆分），杂费缺则记 0
-            room = _dec(raw["room_revenue"]) if raw.get("room_revenue") not in (None, "") else amount
-            anc = _dec(raw.get("ancillary_revenue"))
-            room_rev += room
-            anc_rev += anc
-            nights_sold += int(raw.get("nights") or 1)
+            # 当日房费按夜分摊（整段 room_revenue / nights）；不把整段记到到店日
+            nights = int(raw.get("nights") or 1) or 1
+            room = (_dec(raw["room_revenue"]) if raw.get("room_revenue") not in (None, "")
+                    else _dec(b.get("amount")))
+            room_night = room / Decimal(nights)
+            anc_night = _dec(raw.get("ancillary_revenue")) / Decimal(nights)
+            room_rev += room_night
+            anc_rev += anc_night
             ch = str(raw.get("channel") or "direct")
-            by_channel[ch] = by_channel.get(ch, Decimal(0)) + amount
+            by_channel[ch] = by_channel.get(ch, Decimal(0)) + room_night + anc_night
+            checkin = str(raw.get("checkin") or "")
+            if raw.get("stayover") or (checkin and checkin < day):
+                stayovers += 1
+            else:
+                arrivals += 1
         return {"booking_flow_count": len(bookings),
+                "arrivals": arrivals, "in_house": len(bookings),
+                "stayovers": stayovers,
                 "room_revenue": str(room_rev),
                 "ancillary_revenue": str(anc_rev),
-                "room_nights_sold": nights_sold,
+                # 每笔在住预订当日 1 间夜（不再累加整段 nights）
+                "room_nights_sold": len(bookings),
                 "by_channel": {k: str(v) for k, v in sorted(by_channel.items())}}
 
     # ---- 收款 ----
@@ -197,6 +206,10 @@ class HotelNightAudit:
 
     def _diffs_section(self, bookings: list[dict[str, Any]],
                        channels: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+        # 差异核对只对当日到店：续住沿用前日结算，逐夜重复会误报缺笔
+        # （raw 无 checkin 键，用 read_day_bookings 标注的 stayover 判定）
+        bookings = [b for b in bookings
+                    if not (b.get("raw") or {}).get("stayover")]
         diffs: list[dict[str, Any]] = []
         present_channels = {str((b.get("raw") or {}).get("channel") or "direct")
                             for b in bookings}
